@@ -3,6 +3,8 @@
 
 #include <stdint.h> // uint32_t
 
+extern const uint8_t hamming256[];
+
 int isqrt (int y);
 int ampldb (int lo, int hi);
 

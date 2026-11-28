@@ -78,6 +78,7 @@ data_obj_t* obj_add_str (data_obj_t **head, char* str) {
 	if (!obj) {
 		return obj;
 	}
+	obj->next = NULL;
 	obj->type = OBJ_TYPE_STR;
 	obj->str = strdup(str); // XXX t_strdup
     if (head) {
@@ -92,6 +93,7 @@ data_obj_t* obj_add_num (data_obj_t **head, int n) {
 	if (!obj) {
 		return obj;
 	}
+	obj->next = NULL;
 	obj->type = OBJ_TYPE_NUM;
 	obj->n = n;
     if (head) {

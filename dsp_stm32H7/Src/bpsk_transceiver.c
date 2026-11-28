@@ -126,6 +126,7 @@ int rf_bpsk_rx (char *payload, int *len, int* pwr, int* rx_offset_hz) {
 	int fs = 160000;
 	int baudrate = BPSK_RF_BAUDRATE;
 	int oversample = BPSK_RF_OVERSAMPLE;
+	int rc = 1;
 
 	int halfbit = oversample / 2 + 1;
 	int slice = 0;
@@ -160,6 +161,10 @@ int rf_bpsk_rx (char *payload, int *len, int* pwr, int* rx_offset_hz) {
 
 		ampl = moving_average(bpsk_rfmodem->syncword_ampl[oversampl_idx], ((sample > 0) ? sample : -sample));
 
+		if (switchbreak()) {
+			rc = 0;
+			break;
+		}
 		switch (slice) {
 		  case 0:
 			if (syncword == (uint16_t)BPSK_RF_SYNCWORD) {
@@ -195,13 +200,12 @@ int rf_bpsk_rx (char *payload, int *len, int* pwr, int* rx_offset_hz) {
 	int bytep = 0;
 	int bitn = 0;
 	uint8_t byte;
-	int rc = 1;
 
 	bpsk_rfmodem->rot_acc = 0;
 	int slicecounter = 0;
 
 	// Receiving the packet
-	while (bytep < (BPSK_RF_PKT_TOTAL_LEN(pkt.h.len))) {
+	while (rc && (bytep < (BPSK_RF_PKT_TOTAL_LEN(pkt.h.len)))) {
 		do {
 			oversampl_idx = (oversampl_idx + 1) % oversample;
 			sample = rx_bpsk_slice(bpsk_rfmodem);

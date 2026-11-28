@@ -433,21 +433,20 @@ int cmd_rx_test (cmd_context_s* ctxt) {
 	int len;
 	int pwr;
 	int offs;
-	int rc = 0;
 
 	if (!setuprf(ctxt, 0)) {
 		return 0;
 	}
 
-	while (!rc) {
-		if (rf_bpsk_rx(buf, &len, &pwr, &offs)) {
-			printf_f(STDOUT, "[-%idB, %s%i Hz] \"%s\"\n", pwr, offs>0?"+":"", offs, buf);
-			rc = 1;
-		}
-	}
+	while (!rf_bpsk_rx(buf, &len, &pwr, &offs));
+
+	obj_add_str(&(ctxt->ret), buf);
+	obj_add_num(&(ctxt->ret), pwr);
+	obj_add_num(&(ctxt->ret), offs);
+
 	max2871_rfa_out(rf_pll, 0);
 	max2871_rfb_out(rf_pll, 0);
-	return rc;
+	return 1;
 }
 
 

@@ -26,13 +26,15 @@ typedef struct bpsk_rx_s {
 	int fs;
 	int oversample;
 
+	int rot_acc;
+
 	moving_sum_t *i_hpf;
 	moving_sum_t *q_hpf;
 
 	moving_sum_t *symbol_filter;
 
 	const int *nco_wavetable;
-	uint8_t nco_phase;
+	int nco_phase;
 
 	uint16_t *syncword;
 	moving_sum_t **syncword_ampl;
@@ -45,6 +47,6 @@ bpsk_rx_t* bpsk_rf_create (int fs, int baudrate, int oversample);
 void bpsk_rf_destroy (bpsk_rx_t *instance);
 
 int rf_bpsk_tx (char* payload, int len);
-int rf_bpsk_rx (char *payload, int *len, int* pwr);
+int rf_bpsk_rx (char *payload, int *len, int* pwr, int* rx_offset_hz);
 
 #endif /* INC_BPSK_TRANSCEIVER_H_ */

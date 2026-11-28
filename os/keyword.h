@@ -17,8 +17,8 @@ typedef enum obj_type_e {
 typedef struct data_obj_s {
 	obj_type_t type;
 	union {
-		int 		n;
-		char* 		str;
+        int         n;
+        char*       str;
 	};
 	struct data_obj_s *next;
 } data_obj_t;

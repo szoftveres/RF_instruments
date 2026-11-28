@@ -8,7 +8,7 @@
 
 
 static const char* syntax_error = "Syntax error \'%s\'\n";
-static const char* not_an_expression = "Numeric expression expected";
+static const char* not_an_expression = "Expression expected";
 static const char* illegal_operator = "Illegal operator\n";
 
 
@@ -396,6 +396,67 @@ data_obj_t* parser_assignment (lex_instance_t *lex, data_obj_t* left) {
 }
 
 
+int parser_group_assignment_expression (lex_instance_t *lex) {
+    int rc = 1;
+    int comma_exp = 0;
+    if (lex->token != T_LEFT_SQUARE_BRACKET) {
+        return NULL;
+    }
+	next_token(lex);
+    data_obj_t *identifier_head = NULL;
+
+    while (lex->token != T_RIGHT_SQUARE_BRACKET) {
+        if (comma_exp) {
+            if (lex->token != T_COMMA) {
+                rc = 0;
+                break;
+            } else {
+                next_token(lex);
+            }
+        }
+        if (lex->token != T_IDENTIFIER) {
+            rc = 0;
+            break;
+        }
+        comma_exp = 1;
+        obj_add_str(&identifier_head, lex->lexeme); // Collecting the names
+        next_token(lex);
+    }
+    next_token(lex);
+    data_obj_t *obj_grp = NULL;
+    if (lex->token != T_ASSIGN) {
+        rc = 0;
+    } else {
+	    next_token(lex);
+        obj_grp = parser_function(lex);
+
+        while (obj_grp) {
+            if (!identifier_head) {
+                break;
+            }
+            resource_t* resource = locate_resource(identifier_head->str);
+            if (!resource) { // Rsrc doens't exist
+                resource = resource_add(identifier_head->str, obj_clone(obj_grp));
+            } else { // Rsrc exists
+                obj_destroy(resource->obj);
+                resource->obj = obj_clone(obj_grp);
+            }
+            obj_consume(&obj_grp);
+            obj_consume(&identifier_head);
+        }
+    }
+
+    while (obj_consume(&obj_grp)) {
+        printf_f(STDERR, "unused retval\n");
+    }
+    while (obj_consume(&identifier_head)) {
+        printf_f(STDERR, "insufficient objects\n");
+        rc = 1;
+    }
+    return rc;
+}
+
+
 data_obj_t* parser_resource_expression (lex_instance_t *lex) {
     data_obj_t* obj;
 	if (lex->token != T_IDENTIFIER) {
@@ -511,6 +572,14 @@ data_obj_t* parser_primary_expression (lex_instance_t *lex) {
     } else if ((obj = parser_string(lex))) {
     } else if ((obj = parser_function(lex))) {
     } else if ((obj = parser_resource_expression(lex))) {
+    }
+
+    if (obj && obj->next) {
+        int nret = 0;
+        data_obj_t *h = obj;
+        while (obj_consume(&h)) {nret += 1;}
+        printf_f(STDERR, "This expression returns %i objects\n", nret);
+        obj = NULL;
     }
 
     return obj;
@@ -710,6 +779,8 @@ int parser_statement (parser_t *parser, fifo_t* in, fifo_t* out) {
 		rc = 1;
 	} else if (parser_programline_statement(parser)) {
 		rc = 1;
+    } else if (parser_group_assignment_expression(parser->lex)) {
+        rc = 1;
     } else if (parser_keyword_train(parser, in, out)) {
         rc = 1;
     } else if ((obj = parser_resource_expression(parser->lex))) {

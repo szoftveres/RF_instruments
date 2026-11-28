@@ -243,6 +243,37 @@ int fmt_func (cmd_context_s* ctxt) {
 }
 
 
+int cmd_readline (cmd_context_s* ctxt) {
+    int linelen = program->header.fields.linelen;
+	char *line = t_malloc(linelen);
+	int fdin;
+
+    if (get_data_obj_type(ctxt->params) != OBJ_TYPE_STR) {
+        printf_f(STDERR, name_expected);
+		return 0;
+	}
+
+	fdin = open_f(fs, ctxt->params->str, FS_O_READONLY);
+	obj_consume(&(ctxt->params));
+	if (fdin < 0) {
+		printf_f(STDERR, "open fail\n");
+		return 0;
+	}
+
+    linelen = read_f_line(fs, fdin, line, linelen);
+
+	close_f(fs, fdin);
+
+    if (!linelen) {
+        linelen = 1;
+    }
+    line[linelen-1] = '\0';
+
+	obj_add_str(&(ctxt->ret), line);
+    t_free(line);
+	return 1;
+}
+
 /* Commands */
 
 int cmd_prompt_expr (cmd_context_s* ctxt) {
@@ -355,7 +386,7 @@ int parser_if (cmd_context_s* ctxt) {
 }
 
 
-int cmd_print (cmd_context_s* ctxt) {
+int print_common (int fd, cmd_context_s* ctxt) {
 	int res;
 	int rc = 0;
 
@@ -363,13 +394,13 @@ int cmd_print (cmd_context_s* ctxt) {
 		res = 0;
 
 		if (get_data_obj_type(ctxt->params) == OBJ_TYPE_NUM) {
-			printf_f(STDOUT, "%i", ctxt->params->n);
+			printf_f(fd, "%i", ctxt->params->n);
 			res = 1;
 			obj_consume(&(ctxt->params));
 		}
 
 		if (get_data_obj_type(ctxt->params) == OBJ_TYPE_STR) {
-			printf_f(STDOUT, "%s", ctxt->params->str);
+			printf_f(fd, "%s", ctxt->params->str);
 			res = 1;
 			obj_consume(&(ctxt->params));
 		}
@@ -377,8 +408,33 @@ int cmd_print (cmd_context_s* ctxt) {
 	} while (res);
 
 	if (rc) {
-		printf_f(STDOUT, "\n");
+		printf_f(fd, "\n");
 	}
+	return rc;
+}
+
+
+int cmd_print (cmd_context_s* ctxt) {
+	return print_common(STDOUT, ctxt);
+}
+
+
+int cmd_printtofile (cmd_context_s* ctxt) {
+	int fd;
+	int rc;
+	if (get_data_obj_type(ctxt->params) != OBJ_TYPE_STR) {
+		printf_f(STDERR, name_expected);
+		return 0;
+	}
+
+	fd = open_f(fs, ctxt->params->str, FS_O_CREAT | FS_O_TRUNC);
+	obj_consume(&(ctxt->params));
+	if (fd < 0) {
+		printf_f(STDERR, "open fail\n");
+		return 0;
+	}
+	rc = print_common(fd, ctxt);
+	close_f(fs, fd);
 	return rc;
 }
 
@@ -873,6 +929,8 @@ int setup_commands (void) {
 	keyword_add("watch", "(timeout ms) - watch input for timeout", cmd_watch);
 	keyword_add("if", "[expr] \"cmdline\" - execute cmdline if expr is true", parser_if);
 	keyword_add("print", "[expr] \"str\"", cmd_print);
+	keyword_add("printf", "\"file\" [expr] \"str\"", cmd_printtofile);
+	keyword_add("readline", "(\"file\")", cmd_readline);
 	keyword_add("mem", "- mem info", cmd_mem);
 	keyword_add("ver", "- FW build", cmd_ver);
 	keyword_add("clr", "- clr vars", cmd_clr);
