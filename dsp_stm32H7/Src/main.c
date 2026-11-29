@@ -550,20 +550,39 @@ int main(void)
   program_ip = 0;
   program_run = 0;
   subroutine_sp = 0;
-
+  iostack = NULL;
   int fcon = open_f(fs, "D:con", 0);
   if (fcon < 0) {
 	  console_printf("conio file error");
 	  cpu_halt();
   }
-
-  iostack = NULL;
   stdiostack_push(&iostack, fcon, fcon, fcon);
 
-  if (load_autorun_program()) {
+  if (!pushbuttonstate() && load_program("env")) { // pushing the button while booting bypasses ENV
+	  console_printf("env loaded");
+	  execute_program(program, NULL, NULL, 1);
+  }
+  clr_program();
+
+  resource_t *resource;
+  resource = locate_resource("uartb");
+  if (resource) {
+	  huart7.Init.BaudRate = resource->obj->n;
+	  HAL_UART_Init(&huart7);
+  }
+  resource = locate_resource("io");
+  if (resource) {
+	  int fcon = open_f(fs, resource->obj->str, 0);
+	  if (fcon >= 0) {
+		  stdiostack_push(&iostack, fcon, fcon, fcon);
+	  }
+  }
+  resource_remove_all();
+
+  if (load_program("autoprg")) {
   	  console_printf("program loaded");
   	  if (!switchbreak()) {
-  		  execute_program(program, NULL, NULL);
+  		  execute_program(program, NULL, NULL, 0);
   	  }
   }
 

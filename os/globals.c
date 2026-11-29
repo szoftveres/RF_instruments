@@ -22,10 +22,17 @@ int subroutine_stack[8];
 int subroutine_sp;
 
 
-int load_autorun_program (void) {
+void clr_program (void) {
+	for (int i = 0; i != program->header.fields.nlines; i++) {
+		strcpy(program_line(program, i), "");
+	}
+}
+
+
+int load_program (char* name) {
 	int rc;
 	int fd;
-	fd = open_f(fs, "autoprg", FS_O_READONLY);
+	fd = open_f(fs, name, FS_O_READONLY);
 	if (fd < 0) {
 		return 0;
 	}
@@ -39,7 +46,7 @@ int load_autorun_program (void) {
 }
 
 
-int execute_program (program_t *program, fifo_t* in, fifo_t* out) {
+int execute_program (program_t *program, fifo_t* in, fifo_t* out, int ignore_switch) {
 	int rc = 1;
 	program_ip = 0;
 	program_run = 1;
@@ -53,7 +60,7 @@ int execute_program (program_t *program, fifo_t* in, fifo_t* out) {
 	}
 
 	while (program_run) {
-		if (switchbreak()) {
+		if (!ignore_switch && switchbreak()) {
 			program_run = 0;
 			printf_f(STDERR, "Break\n");
 			break;

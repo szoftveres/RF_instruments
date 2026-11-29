@@ -438,7 +438,7 @@ int cmd_rx_test (cmd_context_s* ctxt) {
 		return 0;
 	}
 
-	while (!rf_bpsk_rx(buf, &len, &pwr, &offs));
+	while (!rf_bpsk_rx(buf, &len, &pwr, &offs) && !switchbreak());
 
 	obj_add_str(&(ctxt->ret), buf);
 	obj_add_num(&(ctxt->ret), pwr);
@@ -511,10 +511,31 @@ int cmd_rfoff (cmd_context_s* ctxt) {
 	return 1;
 }
 
+extern UART_HandleTypeDef huart7;
+
+int cmd_uartcfg (cmd_context_s* ctxt) {
+	int baud;
+	int rc = 1;
+
+	if (get_data_obj_type(ctxt->params) != OBJ_TYPE_NUM) {
+		return 0;
+	}
+	baud = ctxt->params->n;
+	obj_consume(&(ctxt->params));
+
+	huart7.Init.BaudRate = baud;
+	if (HAL_UART_Init(&huart7) != HAL_OK) {
+		rc = 0;
+	}
+
+	return rc;
+}
+
+
 
 int setup_persona_commands (void) {
 
-
+	keyword_add("uartcfg", "<baud>", cmd_uartcfg);
 	keyword_add("txtest", "", cmd_tx_test);
 	keyword_add("rxtest", "", cmd_rx_test);
 

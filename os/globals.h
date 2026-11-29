@@ -27,12 +27,12 @@ extern int	program_run;
 extern int  subroutine_stack[8];
 extern int  subroutine_sp;
 
-
-int load_autorun_program (void);
+void clr_program (void);
+int load_program (char* name);
 
 void global_cfg_override (void);
 
-int execute_program (program_t *program, fifo_t* in, fifo_t* out);
+int execute_program (program_t *program, fifo_t* in, fifo_t* out, int ignore_switch);
 
 int cmd_fsinfo (void);
 

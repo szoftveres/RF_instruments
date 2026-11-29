@@ -218,16 +218,15 @@ int main(void)
   program_ip = 0;
   program_run = 0;
   subroutine_sp = 0;
-
+  iostack = NULL;
   int fcon = open_f(fs, "D:con", 0);
   if (fcon < 0) {
 	  console_printf("conio file error");
 	  cpu_halt();
   }
-
-  iostack = NULL;
   stdiostack_push(&iostack, fcon, fcon, fcon);
 
+  
   command_line_loop();
   console_printf("\nDone");
 

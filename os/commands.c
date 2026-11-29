@@ -468,40 +468,27 @@ int cmd_saveprg (cmd_context_s* ctxt) {
 
 
 int cmd_loadprg (cmd_context_s* ctxt) {
-	int fd;
 	int rc;
+	char name[16];
 
 	if (get_data_obj_type(ctxt->params) != OBJ_TYPE_STR) {
 		printf_f(STDERR, name_expected);
 		return 0;
 	}
-
-	fd = open_f(fs, ctxt->params->str, FS_O_READONLY);
+	strcpy(name, ctxt->params->str);
 	obj_consume(&(ctxt->params));
-	if (fd < 0) {
-		printf_f(STDERR, "open fail\n");
-		return 0;
-	}
-	rc = program_load(program, fs, fd);
 
-	close_f(fs, fd);
-	if (rc > 0) {
-		printf_f(STDERR, "%i bytes\n", rc);
-	}
+	rc = load_program(name);
+
+	printf_f(STDERR, rc > 0 ? "%i bytes\n" : "error: %i\n", rc);
 	printf_f(STDERR, "prg load %s\n", rc > 0 ? "success" : "error");
 
-	return rc;
+	return rc <= 0 ? 0 : 1;
 }
 
 
 int cmd_program_new (cmd_context_s* ctxt) {
-	char* endstr = "";
-	char* line;
-
-	for (int i = 0; i != program->header.fields.nlines; i++) {
-		line = program_line(program, i);
-		strcpy(line, endstr);
-	}
+	clr_program();
 	return 1;
 }
 
@@ -535,7 +522,7 @@ int cmd_program_end (cmd_context_s* ctxt) {
 
 
 int cmd_program_run (cmd_context_s* ctxt) {
-	execute_program(program, ctxt->in, ctxt->out);
+	execute_program(program, ctxt->in, ctxt->out, 0);
 	return 1;
 }
 
@@ -929,7 +916,7 @@ int setup_commands (void) {
 	keyword_add("watch", "(timeout ms) - watch input for timeout", cmd_watch);
 	keyword_add("if", "[expr] \"cmdline\" - execute cmdline if expr is true", parser_if);
 	keyword_add("print", "[expr] \"str\"", cmd_print);
-	keyword_add("printf", "\"file\" [expr] \"str\"", cmd_printtofile);
+	keyword_add("fprint", "\"file\" [expr] \"str\"", cmd_printtofile);
 	keyword_add("readline", "(\"file\")", cmd_readline);
 	keyword_add("mem", "- mem info", cmd_mem);
 	keyword_add("ver", "- FW build", cmd_ver);
