@@ -5,6 +5,31 @@
 #define BLOCK_VALID(b)  ((b) && ((b) != FS_FAT_END))
 
 
+block_t fs_fat_start_block (fs_t* instance) {
+    return (instance->params.rootdir_entries * sizeof(file_entry_t) / instance->device->blocksize);
+}
+
+int fs_fatentries_per_block (fs_t* instance) {
+    return instance->device->blocksize / sizeof(block_t);
+} // == 32
+
+int fs_fatsize_in_blocks (fs_t* instance) {
+    return (instance->device->blocks / fs_fatentries_per_block(instance));
+} // == 16
+
+block_t fs_dataarea_start_block (fs_t* instance) {
+    return fs_fat_start_block(instance) + fs_fatsize_in_blocks(instance);
+}
+
+int fatblock_idx_of_block (fs_t* instance, block_t block) {
+    return (block / fs_fatentries_per_block(instance));
+}
+
+block_t fatblock_of_block_on_disk (fs_t* instance, block_t block) {
+    return fs_fat_start_block(instance) + fatblock_idx_of_block(instance, block);
+}
+
+
 void fs_flush (fs_t* instance) {
 	if (instance->recent_block_dirty) {
 		instance->device->write_block(instance->device, instance->recent_block);
@@ -28,6 +53,28 @@ int fs_verify (fs_t* instance) {
 }
 
 
+void fat_cache_write (fs_t* instance) {
+    for (int fatblkidx = 0; fatblkidx != fs_fatsize_in_blocks(instance); fatblkidx += 1) {
+        if (instance->fatcache[fatblkidx].dirty) {
+            instance->fatcache[fatblkidx].dirty = 0;
+            char* fb = fs_get_block(instance, fs_fat_start_block(instance) + fatblkidx);
+            memcpy(fb, instance->fatcache[fatblkidx].cache, instance->device->blocksize);
+            instance->recent_block_dirty = 1;
+        }
+    }
+    fs_flush(instance);
+}
+
+
+void fat_cache_sync (fs_t* instance) {
+    fat_cache_write(instance);
+    for (int fatblkidx = 0; fatblkidx != fs_fatsize_in_blocks(instance); fatblkidx += 1) {
+        char* fb = fs_get_block(instance, fs_fat_start_block(instance) + fatblkidx);
+        memcpy(instance->fatcache[fatblkidx].cache, fb, instance->device->blocksize);
+    }
+}
+
+
 fs_t* fs_create (blockdevice_t* device) {
 	fs_t *instance = (fs_t*)t_malloc(sizeof(fs_t));
 	if (!instance) {
@@ -37,14 +84,12 @@ fs_t* fs_create (blockdevice_t* device) {
 	instance->recent_block = FS_FAT_END;
 	instance->recent_block_dirty = 0;
 
-	instance->recent_fatblock = FS_FAT_END;
-	instance->recent_fatblock_dirty = 0;
-	instance->fatblock = (block_t*)t_malloc(instance->device->blocksize);
-	if (!instance->fatblock) {
-		t_free(instance);
-		instance = NULL;
-		return instance;
-	}
+    instance->fatcache = (block_cache_t*)t_malloc(sizeof(block_cache_t) * fs_fatsize_in_blocks(instance));
+    for (int b = 0; b != fs_fatsize_in_blocks(instance); b += 1) {
+        instance->fatcache[b].cache = (block_t*)t_malloc(instance->device->blocksize);
+        instance->fatcache[b].dirty = 0;
+    }
+    fat_cache_sync(instance);
 
 	instance->recent_direntry = -1;
 	instance->recent_direntry_dirty = 0;
@@ -64,7 +109,10 @@ void fs_destroy (fs_t* instance) {
 	if (!instance) {
 		return;
 	}
-	t_free(instance->fatblock);
+    for (int b = 0; b != fs_fatsize_in_blocks(instance); b += 1) {
+        t_free(instance->fatcache[b].cache);
+    }
+	t_free(instance->fatcache);
 	t_free(instance);
 }
 
@@ -81,22 +129,6 @@ int fs_get_fp_for_node (fs_t* instance, int n) {
 	return -1;
 }
 
-
-block_t fs_fat_start_block (fs_t* instance) {
-	return (instance->params.rootdir_entries * sizeof(file_entry_t) / instance->device->blocksize);
-}
-
-int fs_fatentries_per_block (fs_t* instance) {
-	return instance->device->blocksize / sizeof(block_t);
-} // == 32
-
-int fs_fatsize (fs_t* instance) {
-	return (instance->device->blocks / fs_fatentries_per_block(instance));
-} // == 16
-
-block_t fs_dataarea_start_block (fs_t* instance) {
-	return fs_fat_start_block(instance) + fs_fatsize(instance);
-}
 
 
 void fs_load_direntry (fs_t* instance, int entry) {
@@ -124,50 +156,41 @@ void fs_load_direntry (fs_t* instance, int entry) {
 }
 
 
-// Load the fat for block
-block_t* fs_load_fatblock (fs_t* instance, block_t block) {
-	block_t* fatentry;
+block_t* fs_get_fatentry (fs_t* instance, block_t block) {
+    int fatblkidx = fatblock_idx_of_block(instance, block);
+    block_t* entry = instance->fatcache[fatblkidx].cache;
 
-	block_t new_fatblock = fs_fat_start_block(instance) + (block / fs_fatentries_per_block(instance));
+	entry += (block % fs_fatentries_per_block(instance));
 
-	if (instance->recent_fatblock != new_fatblock) {
-		char* p;
-
-		if (instance->recent_fatblock_dirty) {
-
-			p = fs_get_block(instance, instance->recent_fatblock);
-			memcpy(p, instance->fatblock, instance->device->blocksize);
-			instance->recent_block_dirty = 1;
-			instance->recent_fatblock_dirty = 0;
-		}
-		if (block != FS_FAT_END) { // FS_FAT_END indicates FAT flush request
-			p = fs_get_block(instance, new_fatblock);
-			memcpy(instance->fatblock, p, instance->device->blocksize);
-
-			instance->recent_fatblock = new_fatblock;
-		}
-	}
-	fatentry = instance->fatblock;
-
-	fatentry += (block % fs_fatentries_per_block(instance));
-
-	return fatentry;
-}
-
-
-void fs_flush_fat (fs_t* instance) {
-	fs_load_fatblock(instance, FS_FAT_END);
-	fs_load_direntry(instance, -1);
-	fs_flush(instance);
+	return entry;
 }
 
 
 void fs_mark_fat (fs_t* instance, block_t block, block_t flag) {
-	block_t* fatentry = fs_load_fatblock(instance, block);
-	*fatentry = flag;
-	instance->recent_fatblock_dirty = 1;
+	block_t* entry = fs_get_fatentry(instance, block);
+	*entry = flag;
+	instance->fatcache[fatblock_idx_of_block(instance, block)].dirty = 1;
 }
 
+/*
+   Disk layout:
+    [Root dir]
+    [FAT]
+    [Data area]
+
+   Root dir layout:
+    0: [parameters]
+    1: [file1]
+    2: [file2]
+    3: ....
+
+   Direntry: 16 bytes
+   SSaaZZnnnnnnnnnn
+     S: start, uint16
+     a: attribute: uint16
+     Z: size: uint16
+     n: name: char[10]
+*/
 
 void fs_format (fs_t* instance, int direntries) {
 	file_entry_t lcl_entry;
@@ -175,7 +198,6 @@ void fs_format (fs_t* instance, int direntries) {
 	instance->params.rootdir_entries = direntries;
 	instance->params.magic1 = FS_MAGIC1;
 	instance->params.magic2 = FS_MAGIC2;
-
 
 	for (block_t block = 0; block != instance->device->blocks; block++) {
 		fs_mark_fat(instance, block, FS_FAT_EMPTY);
@@ -207,8 +229,7 @@ void fs_format (fs_t* instance, int direntries) {
 	for (block_t block = fs_fat_start_block(instance); block != fs_dataarea_start_block(instance); block++) {
 		fs_mark_fat(instance, block, FS_FAT_RESERVED);
 	}
-	fs_flush_fat(instance);
-
+	fat_cache_sync(instance);
 }
 
 
@@ -256,12 +277,11 @@ int fs_locate_direntry (fs_t* instance, char* name) {
 
 
 block_t fs_fat_find_empyt_block (fs_t* instance) {
-	block_t* fat;
 	block_t block;
 
 	for (block = fs_dataarea_start_block(instance); block != instance->device->blocks; block++) {
-		fat = fs_load_fatblock(instance, block);
-		if (!*fat) {
+		block_t *entry = fs_get_fatentry(instance, block);
+		if (!*entry) {
 			return block;
 		}
 	}
@@ -270,13 +290,12 @@ block_t fs_fat_find_empyt_block (fs_t* instance) {
 
 
 int fs_count_empyt_blocks (fs_t* instance) {
-	block_t* fat;
 	block_t block;
 	int n = 0;
 
 	for (block = 0; block != instance->device->blocks; block++) {
-		fat = fs_load_fatblock(instance, block);
-		n += *fat ? 0 : 1;
+		block_t *entry = fs_get_fatentry(instance, block);
+		n += *entry ? 0 : 1;
 	}
     return n;
 }
@@ -326,10 +345,8 @@ int fs_mknod (fs_t* instance, char* name, uint16_t attrib) {
 
 
 block_t fs_fat_next_block (fs_t* instance, block_t block) {
-	block_t* fat;
-
-    fat = fs_load_fatblock(instance, block);
-    return *fat;
+	block_t *entry = fs_get_fatentry(instance, block);
+    return *entry;
 }
 
 
@@ -345,13 +362,12 @@ block_t fs_file_pos_to_block (fs_t* instance, int fd, uint16_t pos) {
 /*
 void fs_dump_fat (fs_t* instance) {
 	int i;
-	block_t* fat;
 	for (i = 0; i != instance->device->blocks; i++) {
-		fat = fs_load_fatblock(instance, i);
+		block_t *entry = fs_get_fatentry(instance, i);
 		if (!(i % 32)) {
 			printf_f(STDOUT, "\n");
 		}
-		printf_f(STDOUT, "%02x ", *fat % 256);
+		printf_f(STDOUT, "%02x ", *entry % 256);
 	}
 	printf_f(STDOUT, "\n");
 	printf_f(STDOUT, "Data first : %i\n", fs_dataarea_start_block(instance));
@@ -442,7 +458,7 @@ void fs_sync_open_direntry (fs_t* instance, int fd) {
 
 void fs_close (fs_t* instance, int fd) {
 	fs_sync_open_direntry(instance, fd);
-	fs_flush_fat(instance);
+	fat_cache_sync(instance);
 
 	instance->fp[fd].direntry = -1;
 }
@@ -472,7 +488,7 @@ int fs_delete (fs_t* instance, char* name) {
 	instance->recent_direntry_dirty = 1;
 
 	fs_reclaim_blocks(instance, block);
-	fs_flush_fat(instance);
+	fat_cache_sync(instance);
 	return 0;
 }
 

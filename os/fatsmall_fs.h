@@ -59,6 +59,12 @@ typedef struct filehandle_s {
 } filehandle_t;
 
 
+typedef struct block_cache_s {
+    block_t* cache;
+    int      dirty;
+} block_cache_t;
+
+
 typedef struct fs_s {
 	device_params_t		params;
 	blockdevice_t 		*device;
@@ -66,9 +72,7 @@ typedef struct fs_s {
 	block_t				recent_block;
 	int					recent_block_dirty; // differs from disk content
 
-	block_t				recent_fatblock;
-	int					recent_fatblock_dirty;
-	block_t*			fatblock;
+    block_cache_t*      fatcache;
 
 	int					recent_direntry;
 	int					recent_direntry_dirty;
