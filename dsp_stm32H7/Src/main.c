@@ -463,7 +463,7 @@ int main(void)
 
 
   generic_fs_t *devfs = generic_fs_create();
-  if (!ramfs) {
+  if (!devfs) {
 	  console_printf("devfs init error");
 	  cpu_halt();
   }

@@ -109,15 +109,17 @@ int cmd_malloctest (cmd_context_s* ctxt) {
 #include "../os/fatsmall_fs.h"
 
 int cmd_format (cmd_context_s* ctxt) {
-	printf_f(STDERR, " type \"yes\"> ");
-	/*
-	char* line = online_reader->getline(online_reader);
-	if (strcmp(line, "yes")) {
+	char line[64];
+	printf_f(STDERR, " type \"yes\"<enter> > ");
+
+	read_f_line(fs, STDIN, line, 64);
+
+	if (strcmp(line, "yes\n")) {
 		printf_f(STDERR, "aborted\n");
 		return 1;
 	}
 	fs_format(eepromfs, 16);
-	*/
+
 	return cmd_fsinfo();
 }
 
