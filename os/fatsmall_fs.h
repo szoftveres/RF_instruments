@@ -5,9 +5,7 @@
 #include "fs_broker.h"
 #include <stdint.h>
 
-
 //-------------------------
-
 
 typedef struct __attribute__((packed)) device_params_s {
 	uint16_t	magic1;
@@ -29,8 +27,6 @@ typedef struct __attribute__((packed)) device_params_s {
 #define FS_FAT_EMPTY		(0x0000)
 #define FS_FAT_RESERVED		(0xFFFE)
 #define FS_FAT_END    		(0xFFFF)
-
-
 
 
 #define FILENAME_LEN (10)

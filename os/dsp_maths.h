@@ -4,6 +4,9 @@
 #include <stdint.h> // uint32_t
 
 extern const uint8_t hamming256[];
+extern const uint8_t hamming_7_4_encode[];
+extern const uint8_t hamming_7_4_decode[];
+
 
 int isqrt (int y);
 int ampldb (int lo, int hi);

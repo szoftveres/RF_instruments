@@ -89,7 +89,6 @@ fs_t* fs_create (blockdevice_t* device) {
         instance->fatcache[b].cache = (block_t*)t_malloc(instance->device->blocksize);
         instance->fatcache[b].dirty = 0;
     }
-    fat_cache_sync(instance);
 
 	instance->recent_direntry = -1;
 	instance->recent_direntry_dirty = 0;
@@ -101,6 +100,7 @@ fs_t* fs_create (blockdevice_t* device) {
 	// Getting the params
 	memcpy(&(instance->params), fs_get_block(instance, 0), sizeof(device_params_t));
 
+	fat_cache_sync(instance); // This must come after we've acquired the params
 	return instance;
 }
 
@@ -317,6 +317,8 @@ int fs_mknod (fs_t* instance, char* name, uint16_t attrib) {
 	int n;
 	block_t block;
 
+	fat_cache_sync(instance);
+
 	if (fs_locate_direntry(instance, name)) {
 		return 0; // Already exists
 	}
@@ -365,13 +367,13 @@ void fs_dump_fat (fs_t* instance) {
 	for (i = 0; i != instance->device->blocks; i++) {
 		block_t *entry = fs_get_fatentry(instance, i);
 		if (!(i % 32)) {
-			printf_f(STDOUT, "\n");
+			console_printf("");
 		}
-		printf_f(STDOUT, "%02x ", *entry % 256);
+		console_printf_e("%02x ", *entry % 256);
 	}
-	printf_f(STDOUT, "\n");
-	printf_f(STDOUT, "Data first : %i\n", fs_dataarea_start_block(instance));
-	printf_f(STDOUT, "First empty: %i\n", fs_fat_find_empyt_block(instance));
+	console_printf("");
+	console_printf("Data first : 0x%02x", fs_dataarea_start_block(instance));
+	console_printf("First empty: 0x%02x\n", fs_fat_find_empyt_block(instance));
 }
 */
 
@@ -457,8 +459,8 @@ void fs_sync_open_direntry (fs_t* instance, int fd) {
 
 
 void fs_close (fs_t* instance, int fd) {
-	fs_sync_open_direntry(instance, fd);
 	fat_cache_sync(instance);
+	fs_sync_open_direntry(instance, fd);
 
 	instance->fp[fd].direntry = -1;
 }
