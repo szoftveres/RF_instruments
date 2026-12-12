@@ -95,6 +95,7 @@ int consolefile_readline_canonical (struct generic_file_s* thisfile, int b, char
 
 			  case '\n':
 				run = 0;
+                /* FALLTHROUGH */
 			  default:
 				if (c < 0x20 || c > 0x7E) {
 					printable = (c == '\n');

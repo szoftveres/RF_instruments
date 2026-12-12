@@ -20,6 +20,8 @@ void stdiostack_pop (stdio_stack_t **head) {
 	}
 }
 
+/* ------------------------------- */
+
 generic_file_t * generic_file_create (char* name,
 										void *context,
 										int (*open) (struct generic_file_s*, int),
@@ -32,7 +34,9 @@ generic_file_t * generic_file_create (char* name,
 	if (!this) {
 		return this;
 	}
-	strcpy(this->name, name);
+	strncpy(this->name, name, FILENAME_STR);
+    this->name[FILENAME_STR-1] = '\0';
+
 	this->open = open;
 	this->close = close;
 	this->read = read;
@@ -44,6 +48,15 @@ generic_file_t * generic_file_create (char* name,
 }
 
 
+void generic_file_destroy (generic_file_t *f) {
+    if (!f) {
+        return;
+    }
+    t_free(f);
+}
+
+/* ------------------------------- */
+
 generic_fs_t * generic_fs_create (void) {
 	generic_fs_t *this = (generic_fs_t *)t_malloc(sizeof(generic_fs_t));
 	if (!this) {
@@ -51,6 +64,14 @@ generic_fs_t * generic_fs_create (void) {
 	}
 	memset(this, 0x00, sizeof(generic_fs_t));
 	return this;
+}
+
+
+void generic_fs_destroy (generic_fs_t *fs) {
+    if (!fs) {
+        return;
+    }
+    t_free(fs);
 }
 
 
@@ -62,6 +83,13 @@ int generic_fs_register_file (generic_fs_t* instance, generic_file_t* file) {
 		}
 	}
 	return -1;
+}
+
+
+generic_file_t* generic_fs_unregister_file (generic_fs_t* instance, int idx) {
+    generic_file_t* file = instance->file[idx];
+    instance->file[idx] = NULL;
+    return file;
 }
 
 
@@ -133,9 +161,6 @@ int generic_fs_write (generic_fs_t* instance, int fd, void* buf, int count) {
 	if (fd < 0) {
 		return fd;
 	}
-	//if (instance->fp[fd].flags & FS_O_READONLY) {
-	//	return -1;
-	//}
 
 	int file = instance->fp[fd].file;
 	return instance->file[file]->write(instance->file[file], count, buf);
@@ -270,6 +295,12 @@ int fs_broker_register_fs (fs_broker_t* instance,
 	return idx;
 }
 
+
+void* fs_broker_unregister_fs (fs_broker_t* instance, int idx) {
+    void *fs = instance->fs_instance[idx].instance;
+    instance->fs_instance[idx].instance = NULL;
+    return fs;
+}
 
 char get_current_fs (fs_broker_t* broker) {
 	return broker->fs_instance[broker->current_fs].letter;

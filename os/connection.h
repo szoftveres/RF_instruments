@@ -43,10 +43,11 @@ typedef struct connection_s {
     int             fo;
     netpkt_t        lcl;
     netpkt_t        remote;
+    int             retries;
 } connection_t;
 
 
-connection_t* connection_create (int fi, int fo);
+connection_t* connection_create (int fi, int fo, int retries);
 void connection_destroy (connection_t* instance);
 
 

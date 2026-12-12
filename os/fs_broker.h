@@ -14,9 +14,10 @@ void stdiostack_pop (stdio_stack_t **head);
 
 /* ------------------------------- */
 
+#define FILENAME_STR (12)
 
 typedef struct generic_file_s {
-	char name[12];
+	char name[FILENAME_STR];
 	void* context;
 	int (*open) (struct generic_file_s*, int);
 	void (*close) (struct generic_file_s*);
@@ -35,6 +36,10 @@ generic_file_t * generic_file_create (char* name,
                                         int (*watch_read) (struct generic_file_s*, int),
 										int (*write) (struct generic_file_s*, int, char*) );
 
+/* ------------------------------- */
+
+void generic_file_destroy (generic_file_t *f);
+
 typedef struct generic_fs_filp_s {
 	int	file;
 	int reserved;
@@ -50,7 +55,10 @@ typedef struct generic_fs_s {
 } generic_fs_t;
 
 generic_fs_t * generic_fs_create (void);
+void generic_fs_destroy (generic_fs_t *fs);
+
 int generic_fs_register_file (generic_fs_t* instance, generic_file_t* file);
+generic_file_t* generic_fs_unregister_file (generic_fs_t* instance, int idx);
 
 int generic_fs_open (generic_fs_t* instance, char* name, int flags);
 void generic_fs_close (generic_fs_t* instance, int fd);
@@ -126,6 +134,7 @@ int fs_broker_register_fs (fs_broker_t* instance,
 						   int (*walkdir) (void*, char**, int*),
 						   int (*closedir) (void*)
 						   );
+void* fs_broker_unregister_fs (fs_broker_t* instance, int idx);
 
 
 char get_current_fs (fs_broker_t* broker);

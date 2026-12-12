@@ -114,6 +114,7 @@ data_obj_t* obj_clone (data_obj_t *orig) {
       case OBJ_TYPE_STR:
         obj->str = strdup(orig->str);  // XXX t_free
         break;
+      default: break;
     }
     return obj;
 }
@@ -132,6 +133,7 @@ void obj_destroy (data_obj_t *obj) {
       case OBJ_TYPE_STR:
         free(obj->str);  // XXX t_free
         break;
+      default: break;
     }
     t_free(obj);
 }

@@ -89,7 +89,7 @@ data_obj_t* parser_function (lex_instance_t *lex) {
 
             while (obj_consume(&(cmd_ctxt->ret)));
 
-			t_free(cmd_ctxt);
+            t_free(cmd_ctxt);
 
 		    return obj;
 		}
@@ -400,7 +400,7 @@ int parser_group_assignment_expression (lex_instance_t *lex) {
     int rc = 1;
     int comma_exp = 0;
     if (lex->token != T_LEFT_SQUARE_BRACKET) {
-        return NULL;
+        return 0;
     }
 	next_token(lex);
     data_obj_t *identifier_head = NULL;
