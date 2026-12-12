@@ -1,33 +1,170 @@
 # System software for small embedded systems
 
-This software was made to be used on small single-CPU embedded systems as the main human access- and programming interface. It uses a BASIC-like syntax and provides various features (device drivers, DSP functions, file systems and abstraction layers, etc..) for easy deployment of many applications.
+User manual:
+* [Command-line interpreter](#command-line-interpreter)
+* [Programming](#programming)
+* [File system](#file-system)
+* [Program examples](#program-examples)
+* [DSP chain](#dsp-chain)
 
-## Features
- * Command line interpreter
- * BASIC-like programming language
- * Save and load programs (into- and from files)
- * Ability to add custom commands and functions
- * File system abstraction layer that integrates many different filesystems under a single, unified programming interface
-   * [minimalist FAT-like filesystem](https://github.com/szoftveres/RF_instruments/blob/main/os/fatsmall_fs.c) for extremely small (e.g. several kB EEPROM) devices.
-   * SD Card FATFS for STM32
-   * Unix FS (host PC file access)
- * Block device abstraction layer
-   * RAM block
-   * I2C EEPROM, SD Card, CF Card, Physical disk, etc..
- * Character device/file abstraction layer
-   * /dev - style access for various peripherals
- * Chainable DSP functions
-   * DFT, IFT, OFDM modem, Downsampling filter, MS WAV file read/write, etc..
+Development manual:
+* [Adding a custom command-line keyword](#programming)
 
-## Projects using this system software
- * [6 GHz RF signal generator](https://github.com/szoftveres/RF_instruments/tree/main/siggen) runs this system software as its main human access and programming interface and driver library. RF signal generator functionalities are added as application-specific commands.
- * [STM32H7 analog / DSP / controller board](https://github.com/szoftveres/RF_instruments/tree/main/dsp_stm32H7) also uses this system software as its main human interface and device driver library.
-   * [6 GHz Vector Network Analyzer](https://github.com/szoftveres/RF_instruments/tree/main/vna)
- * [Unix runtime / development environment](https://github.com/szoftveres/RF_instruments/tree/main/unix) makes this system software runnable on Linux (thanks to its hardware abstraction layer), thereby enabling its development on a regular PC without any specific hardware.
+## Development goals and priorities
+1) Platform independent, ANSI-C
+   * Anything platform-specific should be external, HAL is essential.
+2) Self-contained, no 3rd party dependencies
+   * This is a general-purpose building-block of larger system, therefore should not depend on anything that would preclude its integration.
+3) Small memory footprint
+
+## Command-line interpreter
+The command-line interpreter is the main interactive interface of the system. The list of available commands can be printed using the `help` command.
+
+### Syntax
+
+Commands follow the `keyword <arg1> <arg2> ...` format.
+A command can have a return value and be used as a function; in this case the syntax is `retval = keyword(<arg1>, <arg2>, ...)`. Note that the same keyword may be used either as a command, or a function. The use determines the actual syntax to be used.
+
+Example: the first `rnd <int>` *command* initializes the random-number generator seed, while the `rnd()` *function* returns a random number (print *command* then prints it).
+```
+> rnd 1234 
+> print rnd()
+```
+The actual implementation behind the keyword is the same, however the command-line parser expects parentheses in case a keyword is being used as a function.
+```
+> print sqrt(256)
+16
+> sqrt 256
+unused retval
+```
+
+### Data types
+
+The parser currently supports two data object types:
+ * **Integers** (e.g.: `123, -123, 0` , etc..)
+ * **Character strings** (e.g.: `"string", "special chars\n", " \"nested\" ", ""` , etc..).
+
+###  Operations
+
+The parser has a full-blown expression evaluator, with built-in operator precedence and parentheses. Currently supported operations:
+* `int + int` addition
+* `int - int` subtraction
+* `int * int` multiplication
+* `int / int` division
+* `int % int` modulo division
+* `int > int`, `int < int`, `int == int`, `int != int`, `int >= int`, `int <= int` arithmetic comparison
+* `int << int`, `int >> int` bitwise shift
+* `int & int`, `int | int`, `int ^ int` bitwise or, and, xor
+
+* `str * int(>=0)` String multiplication (negative right value gives an error)
+* `str << int(>=0)` Insert `int` sapce characters after the string (negative right value gives an error)
+* `str >> int(>=0)` Insert `int` sapce characters before the string (negative right value gives an error)
+
+* `str + str` String concatenation
+* `str == str`, `str != str` String comparison
+
+Examples:
+```
+> print 1+2*3+4*5
+27
+> print (1+2)*(3+4)*5
+105
+```
+```
+> str = (("str" + "ing1") << 2) * (2*2)
+> vars
+str : "string1  string1  string1  string1  "
+```
+
+###  Variables
+
+New variables can be declared using the `varname = expression` command-line statement; the same syntax can be reused for overwriting the value stored in an existing variable. The type of the variable is the type of the last expression assigned to it ([Duck typing](https://en.wikipedia.org/wiki/Duck_typing)).
+
+Variables declared at any time exist in the global context of the system, and can be identified and referred to by their unique variable name. Existing variables can be listed using the `vars` command, and the entire global variable space can be cleared by the `clr` command.
 
 ## Programming
 
-More examples [here](https://github.com/szoftveres/RF_instruments/tree/main/siggen)
+A program comprises of lines of character strings, containing commands and expressions. The syntax is described in the [command-line interpreter](#command-line-interpreter) section. The overall program structure strongly resembles to **BASIC**.
+
+Programs can be saved to- and loaded from the file system, using the `loadprg "filename"` and `saveprg "filename"` commands.
+
+Program lines can be entered (or overwritten) by typing the program line number, followed by the program line in a **string** format:
+```
+> new
+> 0 "a = 3"
+> 1 "print \"Hello world\""
+> 2 "a -= 1"
+> 3 "if a \"goto 1\""
+> list
+ 0 "a = 3"
+ 1 "print \"Hello world\""
+ 2 "a -= 1"
+ 3 "if a \"goto 1\""
+> run
+Hello world
+Hello world
+Hello world
+Done
+```
+A program line may contain consecutive commands, separated by `;`. Example:
+```
+print "hang on"; sleep 2000; print "ok, continue"
+```
+
+### Program control related commands
+
+* `new` new program (all program lines are set to an empty string)
+* `list` list the program
+* `run` run the program, starting at line 0
+* `goto <n>` jump to line number `n` and continue from there
+* `gosub <n>` save the next line number, then jump to line number `n` and continue from there
+* `return` continue from line number saved by the previous `gosub` command. Any consecutive command following the previous `gosub` command in the same line (e.g. `"gosub 12; print \"will not be printed\""`) will not be executed.
+* `end` end program, and give the control back to the interactive command-line interpreter
+* `if expr "command"` if *expr* is true (non-zero), execute *"command"* ("command" may be a command line containing multiple consecutive commands, separated by `;`)
+
+## File system
+
+The system provides file access functions `open_f`, `close_f`, `read_f` and `write_f`, irrespective file type-, location-, or underlying file physical system type and device layout. This level of abstraction is achieved using an architecture comprised of hierarchical layers abstraction classes, which helps integrate different devices and file-systems.
+
+Files are referred to by using their name, in a `"filename"` format if the file is on the *actual drive*, or by `"D:filename"` if the file is on another *drive*. 
+
+### Design
+
+By layer:
+
+* fs_broker
+  * Singleton object, its main function is to aggregate multiple file systems. File systems appear as *DOS-style drives*, and can be referred to by their *drive letter* in the file name ("E:file1"). 
+* individual file system wrappers, or generic_fs
+  * A wrapper is an interface that aggregates *functions* of a specific file system (UNIX, FAT, SDCARD, etc..)
+  * generic_fs is an abstract file system class that can be used to implement a custom file system (e.g. for character devices)
+* generic_file
+  * Underlying abstraction layer, for implementing *generic* files under a *generic_fs* (e.g. a character file, under "D" generic file system, which is similar to "/dev" in UNIX systems)
+
+The system includes a [configurable, small and efficient, bare minimal FAT filesystem](fatsmall_fs.c) (class implements layer 2 in the above hierarchy), for storing and managing files on devices on extremely small volumes (I2C EEPROM, several kbyte RAM drive, etc...).
+
+### File system related commands
+* `cd "D"` switch file system (note that directory hierarchy is not supported, hence reusing `cd` for this purpose)
+* `dir` list files on the *current drive*
+
+### File handling and access related commands
+Files can be referred to by `"filename"` if the file is on the *actual drive*, or by `"D:filename"` if the file is on another *drive*, where `D` is the *drive letter*. 
+* `copy "src" "new" <opt:[bytes]>` copy files
+* `del "file"` delete file from file system
+* `hexdump "file"` Hex dump content in `| xxxxxxxx xxxxxxxx | ASCII |` format
+
+### File system related system calls
+* `open_f (char* name, int flags);` Open a file, return value is a new `fd`
+* `close_f (int fd);` Close and open `fd`
+* `read_f (int fd, char* buf, int count);` Read from file
+* `read_f_all (int fd, char* buf, int count);` Wrapper to `read_f`, blocking read until `count` characters are read
+* `read_f_line (int fd, char* buf, int count);` Wrapper to `read_f`, blocking read until `\n` character is received
+* `watch_read_f (int fd, int timeout);` return `true` if there's anything to read
+* `write_f (int fd, char* buf, int count);` Write to file
+* `write_f_all (int fd, char* buf, int count);` Wrapper to `write_f`, blocking write until `count` characters are written
+* `rewind_f (int fd);` Reset the r/w position to zero
+* `delete_f (char* name);` Delete a file
+
+## Program examples
 
 #### Printing the sin(x) function
 
@@ -67,7 +204,7 @@ M:> run
 Done
 ```
 
-The `fmt("fmt string", ...)` function returns a formatted string (its use is similar to `sprintf`). Some arithmetic operations are allowed on strings, e.g. `"str" >> n` results in a string, in which `"str"` is preceded by `n` number of spaces.
+The `fmt("fmt string", ...)` function returns a formatted string (its use is similar to `sprintf`).
 
 
 #### Number guessing game
@@ -97,8 +234,6 @@ The `fmt("fmt string", ...)` function returns a formatted string (its use is sim
 8 "n += 1"
 9 "if n < f \"goto 1\""
 ```
-
-
 
 ## DSP chain
 
@@ -216,5 +351,11 @@ Spectrum of one packet (pilot centered at 4 kHz):
 
 ![ofdm_spectrum](doc/ofdm.png)
 
+
+## Projects using this system software
+ * [6 GHz RF signal generator](https://github.com/szoftveres/RF_instruments/tree/main/siggen) runs this system software as its main human access and programming interface and driver library. RF signal generator functionalities are added as application-specific commands.
+ * [STM32H7 analog / DSP / controller board](https://github.com/szoftveres/RF_instruments/tree/main/dsp_stm32H7) also uses this system software as its main human interface and device driver library.
+   * [6 GHz Vector Network Analyzer](https://github.com/szoftveres/RF_instruments/tree/main/vna)
+ * [Unix runtime / development environment](https://github.com/szoftveres/RF_instruments/tree/main/unix) makes this system software runnable on Linux (thanks to its hardware abstraction layer), thereby enabling its development on a regular PC without any specific hardware.
 
 
