@@ -62,7 +62,7 @@ int cmd_ofdm_rx (cmd_context_s* ctxt) {
         if (ofdm_rxpkt(&p, &level) < 0) {
             continue;
         }
-        if (ofdm_depacketize(&p, &data) >= 0) {
+        if (ofdm_depacketize(&p, (void**)&data) >= 0) {
         	printf_f(STDOUT, "%s, level:%i\n", data, level);
             break;
         }
@@ -106,7 +106,7 @@ int cmd_bpsk_rx (cmd_context_s* ctxt) {
         if (bpsk_rxpkt(&p, &level) < 0) {
             continue;
         }
-        if (bpsk_depacketize(&p, &data) >= 0) {
+        if (bpsk_depacketize(&p, (void**)&data) >= 0) {
         	printf_f(STDOUT, "%s, level:%i\n", data, level);
             break;
         }
