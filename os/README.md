@@ -1,14 +1,13 @@
-# System software for small embedded systems
+# Small embedded system software
 
-User manual:
+A small, platform-independent operating system
+
 * [Command-line interpreter](#command-line-interpreter)
 * [Programming](#programming)
 * [File system](#file-system)
 * [Program examples](#program-examples)
+* [Integration into an embedded system](#integration-into-an-embedded-system)
 * [DSP chain](#dsp-chain)
-
-Development manual:
-* [Adding a custom command-line keyword](#programming)
 
 ## Development goals and priorities
 1) Platform independent, ANSI-C
@@ -233,6 +232,220 @@ The `fmt("fmt string", ...)` function returns a formatted string (its use is sim
 7 "print n"
 8 "n += 1"
 9 "if n < f \"goto 1\""
+```
+
+## Integration into an embedded system
+
+### Hardware abstraction layer 
+
+After integrating the source code of this software into an existing project (e.g. copying the entire os/ directory into the source tree), the necessary platform-specific functions listed in [hal_plat.h](hal_plat.h) need to be implemented. E.g. `void *t_malloc (size_t size);`, `char *t_strdup (const char *c);` and `void t_free (void *ptr);` are mandatory. These are normally just wrappers for the off-the-shelf `malloc`, `free` and `strdup`, however they also can be used for tracking memory allocations and detecting leaks.
+
+### Startup and initialization
+
+#### An example `main.c` of a theoretical project:
+
+Some necessary headers
+
+```
+#include "os/hal_plat.h" // HAL
+#include "os/commands.h" // Commands
+#include "os/globals.h" // Global definitions
+#include "os/resource.h" // Variables
+#include "os/parser.h" // Command line parser
+#include "os/fatsmall_fs.h" // Small footprint FS
+#include "os/terminal_input.h" // Canonical / non-canonical line reader
+```
+
+We're going to reserve a 32kByte chunk of memory for RAM drive, this will be drive 'M' in our file system. The filesystem on this device will be a [configurable, small and efficient, bare minimal FAT filesystem](fatsmall_fs.c). So first, we define 64 byte block size R/W functions for this device. We can also implement I2C EEPROM (or even SD card) page read and write functions in a similar way:
+
+```
+#define RAMDRIVE_PAGE (64)
+#define RAMDRIVE_SIZE (32768)
+#define RAMDRIVE_MAX_PAGEADDRESS ((32768) / (RAMDRIVE_PAGE))
+
+int ramdrive_read_page (blockdevice_t* blockdevice, int pageaddress) {
+    if (pageaddress >= RAMDRIVE_MAX_PAGEADDRESS) {
+        return 0;
+    }
+    memcpy(blockdevice->buffer, blockdevice->context + (pageaddress * RAMDRIVE_PAGE), RAMDRIVE_PAGE);
+    return RAMDRIVE_PAGE;
+}
+
+
+int ramdrive_write_page (blockdevice_t* blockdevice, int pageaddress) {
+    if (pageaddress >= RAMDRIVE_MAX_PAGEADDRESS) {
+        return 0;
+    }
+    memcpy(blockdevice->context + (pageaddress * RAMDRIVE_PAGE), blockdevice->buffer, RAMDRIVE_PAGE);
+    return RAMDRIVE_PAGE;
+}
+```
+Next, we implement some basic console character I/O wrapper functions:
+```
+char get_online_char (void) {
+    char c = your_platform_specific_way_of_reading_a_single_character_from_your_console(); // Blocking read
+    return c;
+}
+
+int wait_online_char (int timeout) {
+    int a = your_platform_specific_way_of_checking_whether_character_is_ready_to_be_read_from_your_console(timeout); // returns after timeout
+}
+
+void put_online_char (char c) {
+    your_platform_specific_way_of_writing_a_single_character_on_your_console(c); // Blocking write
+}
+```
+Here we go:
+```
+int main (void)
+{
+  blockdevice_t *ramdrive; // Block device for RAM drive 'M'
+  fs_t *ramfs;             // File system object for RAM drive 'M'
+
+  /* Allocating 32kByte for the RAM drive */
+  void* ramdrvmem = t_malloc(RAMDRIVE_SIZE);  // t_malloc must be implemented, for any platform. Normally it's just a malloc wrapper
+  if (!ramdrvmem) {
+      console_printf("RAMDRIVE alloc error"); // Definition of console_printf is in hal_plat.h, this needs to be implemented for this platform
+      cpu_halt();                             // Definition of cpu_halt is in hal_plat.h, this needs to be implemented for this platform
+  }
+
+  /* Instantiating the block device object for RAM drive */
+  ramdrive = blockdevice_create(RAMDRIVE_PAGE, RAMDRIVE_MAX_PAGEADDRESS, ramdrive_read_page, ramdrive_write_page, ramdrvmem); // Instantiating with the above defined R/W functions
+  if (!ramdrive) {
+      console_printf("RAMDRIVE bd init error");
+      cpu_halt();
+  }
+
+  /* Instantiating a fatsmall_fs object for the RAM drive */
+  ramfs = fs_create(ramdrive);  // Instantiating with the above defined RAM drive block device
+  if (!ramfs) {
+      console_printf("ramFS init error");
+      cpu_halt();
+  }
+  fs_format(ramfs, 16); // RAM drive always needs formatting at each startup
+
+  /* Instantiating the fs_broker singleton object, this is our main File System access and aggregation object */
+  fs = fs_broker_create(); // fs is a singleton, it's defined in globals.c
+  if (!fs) {
+      console_printf("FSbroker init error");
+      cpu_halt();
+  }
+
+  /* Registering the RAM drive, as drive 'M'. From now on, we can refer to it using the drive letter */
+  fs_broker_register_fs(fs,
+                        ramfs,
+                        'M',
+                        (int (*)(void*, char*, int)) fs_open,
+                        (void (*) (void*, int)) fs_close,
+                        (void (*) (void*, int)) fs_rewind,
+                        (int (*) (void*, int, char*, int)) fs_read,
+                        (int (*) (void*, int, int)) fs_watch_read,
+                        (int (*) (void*, int, char*, int)) fs_write,
+                        (int (*) (void*, char*)) fs_delete,
+                        (int (*) (void*)) fs_opendir,
+                        (int (*) (void*, char**, int*)) fs_walkdir,
+                        (int (*) (void*)) fs_closedir);
+
+  /*
+   * Creating a terminal_input object; later on, we'll create a 'D' device file system
+   * and a 'D:con' generic file, so that we can read from and write to the console
+   * using read_f and write_f functions, as if the console was a regular character file,
+   * similar to UNIX /dev file access
+   */
+  terminal_input_t* terminal = terminal_input_create(get_online_char,
+                                                     wait_online_char,
+                                                     put_online_char,
+                                                     1,
+                                                     8); // line not used
+  if (!terminal) {
+        console_printf("terminal init error");
+        cpu_halt();
+  }
+  /* Creating the generic file for the console */
+  generic_file_t *confile = generic_file_create ("con", terminal,
+                                                      nullfile_open,
+                                                      nullfile_close,
+                                                      consolefile_readline_raw,
+                                                      consolefile_watch_read,
+                                                      consolefile_write);
+
+  /* Finally, creating the generic filesystem 'devfs' */
+  generic_fs_t *devfs = generic_fs_create();
+  if (!devfs) {
+      console_printf("devfs init error");
+      cpu_halt();
+  }
+
+  /* Registering the 'con' console generic file in the 'devfs' generic filesystem */
+  if (generic_fs_register_file(devfs, confile) < 0) {
+      console_printf("file reg error");
+      cpu_halt();
+  }
+
+  /*
+   * And at last, registering (mounting) the generic 'devfs' file system. Now we have 'D:con' file
+   * and we can read and write to it.
+   * To the user, access to 'D:con' or any file on the RAM drive 'M:' are fully identical and transparent.
+   */
+  fs_broker_register_fs(fs,
+                        devfs,
+                        'D',
+                        (int (*)(void*, char*, int)) generic_fs_open,
+                        (void (*) (void*, int)) generic_fs_close,
+                        (void (*) (void*, int)) generic_fs_rewind,
+                        (int (*) (void*, int, char*, int)) generic_fs_read,
+                        (int (*) (void*, int, int)) generic_fs_watch_read,
+                        (int (*) (void*, int, char*, int)) generic_fs_write,
+                        (int (*) (void*, char*)) generic_fs_delete,
+                        (int (*) (void*)) generic_fs_opendir,
+                        (int (*) (void*, char**, int*)) generic_fs_walkdir,
+                        (int (*) (void*)) generic_fs_closedir);
+
+
+  /* OPTIONAL: registering a 'null' file under 'D' drive. Similar to /dev/null in UNIX */
+  generic_file_t *nullfile = generic_file_create ("null", NULL,
+                                                      nullfile_open, // The implementation is 
+                                                      nullfile_close,
+                                                      nullfile_read,
+                                                      nullfile_watch_read,
+                                                      nullfile_write);
+
+  if (generic_fs_register_file(devfs, nullfile) < 0) {
+      console_printf("file reg error");
+      cpu_halt();
+  }
+
+  /* Instantiating the main program object */
+  program = program_create(20, 80); // 20 lines, 80 characters each -> 1.6k max program size
+  if (!program) {
+      console_printf("program init error");
+      cpu_halt();
+  }
+
+  /* Setting up the commands */
+  setup_commands();
+
+  program_ip = 0; // Resetting some globals
+  program_run = 0; // 
+  subroutine_sp = 0;
+
+  iostack = NULL;
+
+  /* Opening the console, as STDIO */
+  int fcon = open_f(fs, "D:con", 0);
+  if (fcon < 0) {
+      console_printf("conio file error");
+      cpu_halt();
+  }
+  stdiostack_push(&iostack, fcon, fcon, fcon);
+
+  // Endless loop of user interaction
+  command_line_loop(); // implemented in globals.c
+
+  // EOF, Done 
+  console_printf("\nDone");
+  return 1;
+}
 ```
 
 ## DSP chain
