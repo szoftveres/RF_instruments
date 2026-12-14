@@ -11,27 +11,34 @@
 #include "os/terminal_input.h"
 
 
+extern unsigned int brk__;
 
 
 char get_online_char (void) {
-    return 1;
+    char c = (char)bios_getch();
+    return c;
 }
 
 int wait_online_char (int timeout) {
-    return 1;
+    return 0;
 }
 
 
 void put_online_char (char c) {
+    int ch = (int)c;
+    bios_putch(ch);
+    if (c == '\n') {
+        ch = '\r';
+        bios_putch(ch);
+    }
 }
 
 
-int main(void)
-{
+int main (void) {
 
+    int aa;
 
-
-  console_printf("");
+  console_printf("Init start, brk: %x, aa:%x", &brk__, &aa);
 
   scheduler = scheduler_create();
   if (!scheduler) {
@@ -47,8 +54,8 @@ int main(void)
 
   program = program_create(20, 80); // 20 lines, 80 characters each -> 1.6k max program size
   if (!program) {
-  	  console_printf("program init error");
-  	  cpu_halt();
+      console_printf("program init error");
+      cpu_halt();
   }
 
 
@@ -56,7 +63,7 @@ int main(void)
                                                      wait_online_char,
                                                      put_online_char,
                                                      1,
-                                                     8); // line not used
+                                                     80); // IBM PC baby
   if (!terminal) {
         console_printf("terminal init error");
         cpu_halt();
@@ -83,7 +90,7 @@ int main(void)
   generic_file_t *confile = generic_file_create ("con", terminal,
 													  nullfile_open,
 													  nullfile_close,
-													  consolefile_readline_raw,
+													  consolefile_readline_canonical,
 													  consolefile_watch_read,
 													  consolefile_write);
 
@@ -93,9 +100,9 @@ int main(void)
   }
 
   fs_broker_register_fs(fs,
-		  	  	  	    devfs,
+                        devfs,
 						'D',
-		  	  	  	    (int (*)(void*, char*, int)) generic_fs_open,
+                        (int (*)(void*, char*, int)) generic_fs_open,
 						(void (*) (void*, int)) generic_fs_close,
 						(void (*) (void*, int)) generic_fs_rewind,
 						(int (*) (void*, int, char*, int)) generic_fs_read,
@@ -105,6 +112,7 @@ int main(void)
 						(int (*) (void*)) generic_fs_opendir,
 						(int (*) (void*, char**, int*)) generic_fs_walkdir,
 						(int (*) (void*)) generic_fs_closedir);
+
 
 
   setup_commands();
@@ -122,9 +130,10 @@ int main(void)
   }
   stdiostack_push(&iostack, fcon, fcon, fcon);
 
-  
+
   command_line_loop();
   console_printf("\nDone");
 
+  return 0;
 }
 

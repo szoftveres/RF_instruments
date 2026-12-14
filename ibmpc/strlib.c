@@ -64,3 +64,102 @@ void *memset (void *s, int c, size_t n) {
     }
     return s;
 }
+
+
+
+static int
+_putu (unsigned int num, int digits, char** bufp) {
+    int n = 1;
+    if (num / 10){
+        n += _putu(num / 10, digits ? (digits - 1) : 0, bufp);
+    } else {
+        while (digits) {
+            **bufp = ' ';
+            *bufp += 1;
+            --digits;
+            ++n;
+        }
+    }
+    **bufp = ((num % 10) + '0');
+    *bufp += 1;
+    return n;
+}
+
+static int
+_putx (unsigned int num, int digits, char** bufp) {
+    int n = 1;
+    if (num / 0x10) {
+        n += _putx(num / 0x10, digits ? (digits - 1) : 0, bufp);
+    } else {
+        while (digits) {
+            **bufp = '0';
+            *bufp += 1;
+            --digits;
+            ++n;
+        }
+    }
+    **bufp = ((num % 0x10) + (((num % 0x10) > 9) ? ('a' - 10) : ('0')));
+    *bufp += 1;
+    return n;
+}
+
+
+int vsprintf (char *buf, const char *fmt, va_list ap) {
+    int c = 0;
+    int digits = 0;
+    for (;*fmt; fmt++) {
+        if (*fmt != '%') {
+            *buf = *fmt;
+            buf += 1;
+            c++;
+            continue;
+        }
+        fmt++;
+        while ((*fmt >= '0') && (*fmt <= '9')) {
+            digits *= 10;
+            digits += (*fmt - '0');
+            fmt++;
+        }
+        switch (*fmt) {
+          case 'c':
+            *buf = (char)va_arg(ap, unsigned int);
+            buf += 1;
+            c++;
+            break;
+          case 's': {
+                char* s = va_arg(ap, char*);
+                while (*s) {
+                    *buf = *s++;
+                    buf += 1;
+                    c++;
+                }
+            }
+            break;
+          case 'x':
+          case 'X':
+            c += _putx(va_arg(ap, unsigned int), digits ? (digits - 1) : 0, &buf);
+            digits = 0;
+            break;
+          case 'd':
+          case 'i':
+          case 'u':
+            c += _putu(va_arg(ap, unsigned int), digits ? (digits - 1) : 0, &buf);
+            digits = 0;
+            break;
+        }
+    }
+    *buf = '\0';
+    return c;
+}
+
+
+int sprintf (char* buf, const char* fmt, ...) {
+    int c;
+    va_list ap;
+    va_start(ap, fmt);
+    c = vsprintf(buf, fmt, ap);
+    va_end(ap);
+    return c;
+}
+
+

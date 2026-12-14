@@ -18,5 +18,8 @@ int strcmp (const char *s1, const char* s2);
 
 void *memset (void *s, int c, size_t n);
 
+int vsprintf (char *buf, const char *fmt, va_list ap);
+int sprintf (char* buf, const char* fmt, ...);
+
 #endif
 

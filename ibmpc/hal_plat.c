@@ -39,16 +39,47 @@ void ledflash (int n) {
 }
 
 int switchbreak (void) {
+    return 0;
 }
 
+int bios_putch(int);
+
 void console_putchar (const unsigned char c) {
+    int chi = c;
+    bios_putch(chi);
 }
 
 void console_printf (const char* fmt, ...) {
+    char buf[128];
+    char *bufp = buf;
+    va_list ap;
+    va_start(ap, fmt);
+    vsprintf(buf, fmt, ap);
+    va_end(ap);
+
+    while (*bufp) {
+        console_putchar(*bufp);
+        bufp += 1;
+    }
+    console_putchar('\r');
+    console_putchar('\n');
 }
 
 
 int console_printf_e (const char* fmt, ...) {
+    char buf[128];
+    char *bufp = buf;
+    int n;
+    va_list ap;
+    va_start(ap, fmt);
+    n = vsprintf(buf, fmt, ap);
+    va_end(ap);
+
+    while (*bufp) {
+        console_putchar(*bufp);
+        bufp += 1;
+    }
+    return n;
 }
 
 
@@ -63,7 +94,7 @@ uint32_t u32_swap_endian (uint32_t n) {
 static int chunks = 0;
 
 void *t_malloc (size_t size) {
-	void *p = NULL ;  //malloc(size);
+	void *p = malloc(size);
 	if (p) {
 		chunks += 1;
 	} else {
@@ -74,7 +105,7 @@ void *t_malloc (size_t size) {
 }
 
 char *t_strdup (const char *c) {
-	char *p = NULL ; //strdup(c);
+	char *p = strdup(c);
 	if (p) {
 		chunks += 1;
 	} else {
@@ -86,7 +117,7 @@ char *t_strdup (const char *c) {
 
 void t_free (void *ptr) {
 	chunks -= 1;
-	//free(ptr);
+	free(ptr);
 }
 
 int t_chunks (void) {
@@ -95,24 +126,6 @@ int t_chunks (void) {
 
 /* ================================ */
 
-char* grayscale = " `.-':_,^=;><+!rc*/z?sLTv)J7(|Fi{C}fI31tlu[neoZ5Yxjya]2ESwqkP6h9d4VpOGbUAKXHm8R@";
-
-static int grayscale_n = 0;
-
-char level_to_color (int n, int range) {
-	if (n >= range) {
-		n = range -1;
-	}
-	if (n < 0) {
-		n = 0;
-	}
-	if (!grayscale_n) {
-		grayscale_n = strlen(grayscale);
-	}
-	return grayscale[n * grayscale_n / range];
-}
-
-/* ================================ */
 
 void cpu_sleep (void) {
 	;

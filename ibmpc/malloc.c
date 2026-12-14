@@ -13,8 +13,7 @@ typedef struct chunk_s {
 } chunk_t;
 
 
-void*
-malloc (size_t len) {
+void* malloc (size_t len) {
     chunk_t* it = (chunk_t*)&brk__;
 
     if (!len) {
@@ -52,8 +51,7 @@ malloc (size_t len) {
 }
 
 
-void
-free (void *p) {
+void free (void *p) {
     chunk_t* it = (chunk_t*)&brk__;
     if (!p) {
         return;
@@ -72,11 +70,13 @@ free (void *p) {
     return;
 }
 
+#include "hal_plat.h"
 
 void chunklist_init (void) {
     chunk_t* it = (chunk_t*)&brk__;
     it->free = 1;
-    it->size = SLOTSIZE - brk__ - (SLOTSIZE / 8);
+    it->size = SLOTSIZE - (size_t)(&brk__) - (SLOTSIZE / 8);
+    console_printf("heap_free:%i", it->size);
     it->next = NULL;
 }
 

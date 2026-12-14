@@ -13,6 +13,9 @@
 .global main
 .global chunklist_init
 .global _start
+.global bios_putch
+.global bios_getch
+
 
 ##################################################
 .section .bss
@@ -25,10 +28,30 @@
 .section .text
 
 _start:
-        movw    %ax, pid_base
+
+        mov     %cs, %ax
+        mov     %ax, %ss                # All saved, set new stack
+        mov     %ax, %ds                # And DS
+        movw    $0xFFFE, %sp            # Set SP
+
         call    chunklist_init
         call    main                    # return value in %ax
 
-halt:
-        jmp     halt
+        jmp     _start
+
+# character on stack as int
+bios_putch:
+    push    %bp
+    movw    %sp,%bp
+    mov     0x4(%bp),%ax
+    movb    $0x0E,%ah
+    int     $0x10
+    pop     %bp
+    ret
+
+# result in ax
+bios_getch:
+    movb   $0x00,%ah
+    int    $0x16
+    ret
 

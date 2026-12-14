@@ -4,7 +4,7 @@ INCLUDES = -I $(shell pwd)
 OUTDIR = .
 
 ## General Flags
-PROGRAM = instr_os_unix
+PROGRAM = ibmpc_os
 
 
 # This is pretty much the config
@@ -19,7 +19,7 @@ $(info $(INCLUDES))
 export PLATFORM_CC = ia16-elf-gcc
 export PLATFORM_LD = ia16-elf-gcc
 export PLATFORM_AR = ia16-elf-ar
-export PLATFORM_CFLAGS = -DSLOTSIZE=0x10000 -Wall -O1 -fno-PIC -funsigned-char -nostdlib -ffreestanding -march=i8086 -mtune=i8086 -I /home/mk/mgc/embedded/codebench/lib/gcc/ia16-elf/6.2.0/include $(INCLUDES)
+export PLATFORM_CFLAGS = -DSLOTSIZE=0xF000 -Wall -O1 -fno-PIC -funsigned-char -nostdlib -ffreestanding -march=i8086 -mtune=i8086 -I /home/mk/mgc/embedded/codebench/lib/gcc/ia16-elf/6.2.0/include $(INCLUDES)
 export PLATFORM_LDFLAGS = -march=i8086 -mtune=i8086 -nostdlib -ffreestanding -T ls.ld
 
 ## Objects that must be built in order to link
@@ -33,14 +33,18 @@ OBJECTS =                                               \
 
 
 ## Build both compiler and program
-all: $(PROGRAM).bin
+all: elf
+	ia16-elf-objcopy -O binary --pad-to 0x10000 $(OBJDIR)/$(PROGRAM).elf $(OBJDIR)/$(PROGRAM).bin
+	ia16-elf-objdump -M i8086 -D $(OBJDIR)/$(PROGRAM).elf > $(OBJDIR)/$(PROGRAM).objdump
+
+elf: $(PROGRAM).elf
 
 $(SUBDIRS):
 	if test ! -f $@/Makefile; then rm -rf $@ ; ln -s ../$@ $@ ; fi
 	$(MAKE) -C $@
 
-$(PROGRAM).bin: $(SUBDIRS) $(OBJECTS)
-	$(PLATFORM_LD) $(PLATFORM_LDFLAGS) -o $(OBJDIR)/$(PROGRAM).bin $(OBJECTS) $(BUILD_LIBS)
+$(PROGRAM).elf: $(SUBDIRS) $(OBJECTS)
+	$(PLATFORM_LD) $(PLATFORM_LDFLAGS) -o $(OBJDIR)/$(PROGRAM).elf $(OBJECTS) $(BUILD_LIBS)
 
 
 ## Compile source files
@@ -52,6 +56,7 @@ $(OBJDIR)/%.o : $(SRCDIR)/%.S
 
 clean:
 	rm -rf $(OBJECTS)
+	rm -rf $(PROGRAM).elf
 	rm -rf $(PROGRAM).bin
 	for dir in $(SUBDIRS); do $(MAKE) clean -C $$dir; done
 	rm -rf $(SUBDIRS)
