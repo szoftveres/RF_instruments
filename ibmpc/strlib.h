@@ -10,6 +10,8 @@ void* memcpy (void* d, const void* s, size_t len);
 
 char* strcpy (char *d, const char* s);
 
+char* strncpy (char *d, const char* s, int n);
+
 char* strcat (char *d, const char* s);
 
 int strcmp (const char *s1, const char* s2);

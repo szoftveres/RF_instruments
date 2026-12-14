@@ -1,6 +1,7 @@
 #include "os/hal_plat.h"
+#include "strlib.h"
+#include "malloc.h"
 
-static int switchstate = 0;
 static int ticks = 0;
 
 int ticks_getter (void) {

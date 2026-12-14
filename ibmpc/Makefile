@@ -24,6 +24,7 @@ export PLATFORM_LDFLAGS = -march=i8086 -mtune=i8086 -nostdlib -ffreestanding -T 
 
 ## Objects that must be built in order to link
 OBJECTS =                                               \
+                        $(OBJDIR)/asmstart.o            \
                         $(OBJDIR)/main.o                \
                         $(OBJDIR)/instances.o           \
                         $(OBJDIR)/hal_plat.o            \
@@ -44,6 +45,9 @@ $(PROGRAM).bin: $(SUBDIRS) $(OBJECTS)
 
 ## Compile source files
 $(OBJDIR)/%.o : $(SRCDIR)/%.c
+	$(PLATFORM_CC) $(PLATFORM_CFLAGS) -c -o $(OBJDIR)/$*.o $< 
+
+$(OBJDIR)/%.o : $(SRCDIR)/%.S
 	$(PLATFORM_CC) $(PLATFORM_CFLAGS) -c -o $(OBJDIR)/$*.o $< 
 
 clean:

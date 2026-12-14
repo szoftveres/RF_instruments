@@ -1,5 +1,5 @@
 #include "dsp_func.h"
-#include "hal_plat.h" // t_malloc
+#include "../os/hal_plat.h" // t_malloc
 #include <string.h> // memset
 #include <limits.h> //int max and int min
 

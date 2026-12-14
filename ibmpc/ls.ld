@@ -12,4 +12,5 @@ SECTIONS
     *(.rodata*) 
   }
   .bss : { *(.bss*) }
+  PROVIDE(brk__ = .);
 }

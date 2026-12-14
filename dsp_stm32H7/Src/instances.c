@@ -8,8 +8,8 @@
 #include "../os/hal_plat.h" // malloc free
 #include "../os/keyword.h" // command structure
 #include "../os/resource.h"
-#include "../pcmstream/modem.h"
-#include "../os/dsp_maths.h"
+#include "../dsp_lib/modem.h"
+#include "../os/integer_maths.h"
 #include "stm32h7xx_hal.h"  // HAL get tick
 #include "rfport_rx.h"
 #include "bpsk_transceiver.h"

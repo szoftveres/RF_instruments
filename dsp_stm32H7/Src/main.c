@@ -33,7 +33,7 @@
 #include "sdfatfs_wrapper.h"
 #include "adcdac.h"
 #include "../os/terminal_input.h"
-#include "../pcmstream/pcmstream.h"
+#include "../dsp_lib/pcmstream.h"
 
 /* USER CODE END Includes */
 

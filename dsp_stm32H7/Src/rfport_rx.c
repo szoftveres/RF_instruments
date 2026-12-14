@@ -1,5 +1,6 @@
 #include "rfport_rx.h"
-#include "../os/dsp_maths.h"
+#include "../os/integer_maths.h"
+#include "../dsp_lib/dsp_func.h"
 #include "../os/hal_plat.h"
 #include <string.h> //memset
 #include <limits.h> //int max and int min

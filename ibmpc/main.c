@@ -1,6 +1,5 @@
 
 #include <string.h> // memcpy
-#include <unistd.h> // sbrk
 #include <stdio.h> // sprintf
 #include "os/hal_plat.h" // HAL
 #include "os/commands.h"
@@ -15,34 +14,15 @@
 
 
 char get_online_char (void) {
-    int rc = getc(stdin);
-    char c;
-    if (rc == EOF) {
-        c = 0x04; // Passing Ctrl + D down
-        clearerr(stdin); // Clearing EOF
-    } else {
-        c = (char)rc;
-    }
-    return c;
+    return 1;
 }
 
-#include <sys/select.h>
-
 int wait_online_char (int timeout) {
-    fd_set          rfds;
-    struct timeval  tv;
-
-    FD_ZERO(&rfds);
-    FD_SET(0, &rfds); // stdin
-
-    tv.tv_sec = timeout / 1000;
-    tv.tv_usec = (timeout % 1000) * 1000;
-    return (select(1, &rfds, NULL, NULL, &tv) ? 1 : 0);
+    return 1;
 }
 
 
 void put_online_char (char c) {
-	putchar(c);
 }
 
 

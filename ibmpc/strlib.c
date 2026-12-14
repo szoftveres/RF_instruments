@@ -20,6 +20,14 @@ char* strcpy (char *d, const char* s) {
 }
 
 
+char* strncpy (char *d, const char* s, int n) {
+    while (n && (*d++ = *s++)) {
+        n--;
+    }
+    return d;
+}
+
+
 char* strdup (const char *s) {
     int size = strlen(s) + 1;
     char* d = (char*)malloc(size);

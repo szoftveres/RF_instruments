@@ -1,5 +1,6 @@
 #include "rfport_rx.h"
-#include "../os/dsp_maths.h"
+#include "../os/integer_maths.h"
+#include "../dsp_lib/dsp_func.h" // sin wavetable
 #include "../os/hal_plat.h"
 #include "../os/fifo.h"
 #include "main.h" // GPIO custom names
