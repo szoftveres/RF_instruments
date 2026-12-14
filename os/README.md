@@ -1,13 +1,10 @@
 # Small embedded system software
 
-A small, platform-independent operating system
+### What is this?
 
-* [Command-line interpreter](#command-line-interpreter)
-* [Programming](#programming)
-* [File system](#file-system)
-* [Program examples](#program-examples)
-* [Integration into an embedded system](#integration-into-an-embedded-system)
-* [DSP chain](#dsp-chain)
+Most small embedded operating systems emphasize on driving the hardware, any higher level functionality is up to the developer to implement. When e.g. a simple command line interface over UART is needed for a microcontroller project, it's usually custom and extremely basic (e.g. strcmp() command interpreter and printf() output).
+
+This software provides a platform-independent, high-level functionality layer, common user experience and development environment, irrespective of the underlying hardware and low-level implementation. It is not a full operating system, but a collection of useful high-level functions, like an advanced, expression-evaluating, interactive command line shell, BASIC-like programming language, abstract file system and file access abstraction layers, etc.. It also includes an extremely small file system implementation that can be deployed on any small block-access device, a canonical console driver, various commands and functions for complex maths and string manipulation, etc... It emphasizes on universally usable common functions and platform-independence, while trying to maintain a small footprint. Modularity and extendability is also important: new, custom parametrizable and object-returning functions and CLI command can be easily added and used even in BASIC programs.
 
 ## Development goals and priorities
 1) Platform independent, ANSI-C
@@ -15,6 +12,15 @@ A small, platform-independent operating system
 2) Self-contained, no 3rd party dependencies
    * This is a general-purpose building-block of larger system, therefore should not depend on anything that would preclude its integration.
 3) Small memory footprint
+
+## Contents
+
+* [Command-line interpreter](#command-line-interpreter)
+* [Programming](#programming)
+* [File system](#file-system)
+* [Program examples](#program-examples)
+* [Integration into an embedded system](#integration-into-an-embedded-system)
+* [DSP chain](#dsp-chain)
 
 ## Command-line interpreter
 The command-line interpreter is the main interactive interface of the system. The list of available commands can be printed using the `help` command.
