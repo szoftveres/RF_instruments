@@ -37,7 +37,7 @@ void bpsk_rf_tx_stream_off (void) {
 /*-----------------------------------------------------*/
 
 #define HPF_SYMBOLS (96)
-#define BPSK_RF_SYNCWORD (0xD9C2)
+#define BPSK_RF_SYNCWORD (0x650F)
 #define BPSK_RF_SYNCWORD_BITLEN (16)
 
 

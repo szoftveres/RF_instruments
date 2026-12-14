@@ -8,7 +8,7 @@
 #include "../os/hal_plat.h" // malloc free
 #include "../os/keyword.h" // command structure
 #include "../os/resource.h"
-#include "../os/modem.h"
+#include "../pcmstream/modem.h"
 #include "../os/dsp_maths.h"
 #include "stm32h7xx_hal.h"  // HAL get tick
 #include "rfport_rx.h"
@@ -203,7 +203,7 @@ int cmd_ofdm_rx (cmd_context_s* ctxt) {
         if (ofdm_rxpkt(&p, &level) < 0) {
             continue;
         }
-        if (ofdm_depacketize(&p, &data) >= 0) {
+        if (ofdm_depacketize(&p, (void**)&data) >= 0) {
         	printf_f(STDOUT, "%s, level: %idB, %i\n", data, -ampldb(level, 65536)/2, level);
             break;
         }
@@ -248,7 +248,7 @@ int cmd_bpsk_rx (cmd_context_s* ctxt) {
         if (bpsk_rxpkt(&p, &level) < 0) {
             continue;
         }
-        if (bpsk_depacketize(&p, &data) >= 0) {
+        if (bpsk_depacketize(&p, (void**)&data) >= 0) {
         	printf_f(STDOUT, "%s, level:%i\n", data, level);
             break;
         }

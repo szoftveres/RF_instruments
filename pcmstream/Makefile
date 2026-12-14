@@ -17,7 +17,9 @@ endif
 PROGRAM = pcmstream
 
 ## Objects that must be built in order to link
-OBJECTS = $(OBJDIR)/pcmstream.o
+OBJECTS = $(OBJDIR)/pcmstream.o     \
+          $(OBJDIR)/modem.o         \
+
 
 ## Build both compiler and program
 all: $(PROGRAM).a

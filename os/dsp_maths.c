@@ -75,7 +75,7 @@ int ampldb (int lo, int hi) {
     int db = 0;
 
     if ((!lo) || (lo > hi)) {
-    	return INT_MAX;
+        return INT_MAX;
     }
 
     // Bringing 'lo' within 20 dB of 'hi'
@@ -86,14 +86,14 @@ int ampldb (int lo, int hi) {
 
     // Normalizing
     while (hi > (INT_MAX / 100)) {
-    	hi /= 2;
-    	lo /= 2;
+        hi /= 2;
+        lo /= 2;
     }
 
     hi *= 10;
 
     for (int i = 0; i != sizeof(db_lookup)/sizeof(db_lookup[0]); i++) {
-    	if (lo * db_lookup[i] < hi) { db += 1;}
+        if (lo * db_lookup[i] < hi) { db += 1;}
     }
 
     return db;
@@ -290,7 +290,7 @@ void cplx_div (int *i, int *q, int i_b, int q_b, int norm) {
 int cplx_inv (int *i, int *q, int norm) {
 
     if ((*i > 49151) || (*q > 49151) || (*i < -49152) || (*q < -49152)) {
-    	printf_f(STDERR, "inv overflow");
+        printf_f(STDERR, "inv overflow");
     }
 
     int d = ((*i * *i) + (*q * *q));

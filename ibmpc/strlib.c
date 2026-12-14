@@ -18,6 +18,25 @@ char* strcpy (char *d, const char* s) {
     return d;
 }
 
+char* strcat (char *d, const char* s) {
+    while (*d) {d++;};
+    while ((*d++ = *s++));
+    return d;
+}
+
+int strcmp (const char *s1, const char* s2) {
+    while (1) {
+        if (*s1 != *s2) {
+            return 1;
+        }
+        if (!(*s1)) {
+            break;
+        }
+        s1 += 1;
+        s2 += 1;
+    }
+    return 0;
+}
 
 void *memset (void *s, int c, size_t n) {
     char* it = (char*)s;
@@ -27,14 +46,3 @@ void *memset (void *s, int c, size_t n) {
     }
     return s;
 }
-
-
-int strcmp (const char* s1, const char* s2) {
-    while(*s1 && (*s1 == *s2)) {
-        s1++;
-        s2++;
-    }
-    return *(const unsigned char*)s1 - *(const unsigned char*)s2;
-}
-
-

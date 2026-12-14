@@ -10,9 +10,11 @@ void* memcpy (void* d, const void* s, size_t len);
 
 char* strcpy (char *d, const char* s);
 
-void *memset (void *s, int c, size_t n);
+char* strcat (char *d, const char* s);
 
-int strcmp (const char* s1, const char* s2);
+int strcmp (const char *s1, const char* s2);
+
+void *memset (void *s, int c, size_t n);
 
 #endif
 

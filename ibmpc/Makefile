@@ -19,7 +19,7 @@ $(info $(INCLUDES))
 export PLATFORM_CC = ia16-elf-gcc
 export PLATFORM_LD = ia16-elf-gcc
 export PLATFORM_AR = ia16-elf-ar
-export PLATFORM_CFLAGS = -Wall -O1 -fno-PIC -funsigned-char -nostdlib -ffreestanding -march=i8086 -mtune=i8086 -I /home/mk/mgc/embedded/codebench/lib/gcc/ia16-elf/6.2.0/include $(INCLUDES)
+export PLATFORM_CFLAGS = -DSLOTSIZE=0x10000 -Wall -O1 -fno-PIC -funsigned-char -nostdlib -ffreestanding -march=i8086 -mtune=i8086 -I /home/mk/mgc/embedded/codebench/lib/gcc/ia16-elf/6.2.0/include $(INCLUDES)
 export PLATFORM_LDFLAGS = -march=i8086 -mtune=i8086 -nostdlib -ffreestanding -T ls.ld
 
 ## Objects that must be built in order to link
@@ -28,6 +28,7 @@ OBJECTS =                                               \
                         $(OBJDIR)/instances.o           \
                         $(OBJDIR)/hal_plat.o            \
                         $(OBJDIR)/strlib.o              \
+                        $(OBJDIR)/malloc.o              \
 
 
 ## Build both compiler and program

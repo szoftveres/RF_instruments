@@ -19,7 +19,7 @@ $(info $(INCLUDES))
 export PLATFORM_CC = gcc
 export PLATFORM_LD = gcc
 export PLATFORM_AR = ar
-export PLATFORM_CFLAGS = -Wall -Wextra -O0 $(INCLUDES)
+export PLATFORM_CFLAGS = -Wno-unused-parameter -Wall -Wextra -O0 $(INCLUDES)
 export PLATFORM_LDFLAGS = -lm -lpulse-simple
 
 ## Objects that must be built in order to link

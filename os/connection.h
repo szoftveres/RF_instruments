@@ -50,6 +50,8 @@ typedef struct connection_s {
 connection_t* connection_create (int fi, int fo, int retries);
 void connection_destroy (connection_t* instance);
 
+int connection_initiate (connection_t* c);
+int connection_listen (connection_t* c);
 
 
 #endif

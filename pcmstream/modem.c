@@ -1,8 +1,8 @@
 #include "modem.h"
-#include "hal_plat.h"
-#include "dsp_maths.h"
+#include "../os/hal_plat.h"
+#include "../os/dsp_maths.h"
 #include <string.h>
-#include "globals.h" // stdio
+//#include "../os/globals.h" // stdio
 
 
 #define OFDM_BITS_PER_CARRIER (2)
@@ -276,7 +276,7 @@ int ofdm_rxpkt (ofdm_pkt_t *p, int* level) {
     int *i_baseband = (int*)t_malloc(fft_len * sizeof(int));
     int *q_baseband = (int*)t_malloc(fft_len * sizeof(int));
 
-    int training_due;
+    int training_due = 0;
     uint8_t scrambler_core = 0xFF;
 
     int16_t sample_in;
@@ -284,7 +284,7 @@ int ofdm_rxpkt (ofdm_pkt_t *p, int* level) {
     int running = 1;
     int i_a;
     int q_a;
-    int pp;
+    int pp = 0;
     memset(i_symbol, 0x00, fft_len * sizeof(int));
     memset(q_symbol, 0x00, fft_len * sizeof(int));
     memset(i_eq, 0x00, fft_len * sizeof(int));
@@ -305,7 +305,7 @@ int ofdm_rxpkt (ofdm_pkt_t *p, int* level) {
     int bp = 0;
     int wp = 0;
     int statemachine = 0;
-    int pfx;
+    int pfx = 0;
 
     while (running) {
 

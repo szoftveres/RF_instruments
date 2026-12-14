@@ -27,7 +27,6 @@ OBJECTS =                                               \
                         $(OBJDIR)/fs_broker.o           \
                         $(OBJDIR)/globals.o             \
                         $(OBJDIR)/keyword.o             \
-                        $(OBJDIR)/modem.o               \
                         $(OBJDIR)/parser.o              \
                         $(OBJDIR)/program.o             \
                         $(OBJDIR)/resource.o            \
