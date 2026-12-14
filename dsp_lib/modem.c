@@ -1,6 +1,7 @@
 #include "modem.h"
 #include "../os/hal_plat.h"
-#include "../os/dsp_maths.h"
+#include "dsp_func.h"
+#include "../os/integer_maths.h"
 #include <string.h>
 //#include "../os/globals.h" // stdio
 

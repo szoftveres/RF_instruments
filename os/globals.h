@@ -3,7 +3,6 @@
 
 #include "fs_broker.h"
 #include "program.h"
-#include "dsp_maths.h"
 #include "taskscheduler.h"
 #include "fifo.h" // execute_program
 #include <stdarg.h>  // console_printf

@@ -21,7 +21,7 @@ OBJECTS =                                               \
                         $(OBJDIR)/blockdevice.o         \
                         $(OBJDIR)/commands.o            \
                         $(OBJDIR)/connection.o          \
-                        $(OBJDIR)/dsp_maths.o           \
+                        $(OBJDIR)/integer_maths.o       \
                         $(OBJDIR)/fatsmall_fs.o         \
                         $(OBJDIR)/fifo.o                \
                         $(OBJDIR)/fs_broker.o           \

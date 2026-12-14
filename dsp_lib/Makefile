@@ -14,10 +14,11 @@ $(error PLATFORM_AR undefined)
 endif
 
 ## General Flags
-PROGRAM = pcmstream
+PROGRAM = dsp_lib
 
 ## Objects that must be built in order to link
 OBJECTS = $(OBJDIR)/pcmstream.o     \
+          $(OBJDIR)/dsp_func.o      \
           $(OBJDIR)/modem.o         \
 
 

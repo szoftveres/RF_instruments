@@ -1,4 +1,5 @@
 #include "strlib.h"
+#include "malloc.h" // strdup
 
 size_t strlen (const char* s) {
     size_t  ret;
@@ -17,6 +18,15 @@ char* strcpy (char *d, const char* s) {
     while ((*d++ = *s++));
     return d;
 }
+
+
+char* strdup (const char *s) {
+    int size = strlen(s) + 1;
+    char* d = (char*)malloc(size);
+    strcpy(d, s);
+    return d;
+}
+
 
 char* strcat (char *d, const char* s) {
     while (*d) {d++;};

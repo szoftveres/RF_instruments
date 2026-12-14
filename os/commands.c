@@ -3,7 +3,7 @@
 #include "parser.h"  // lcl parsers
 #include "resource.h"
 #include "keyword.h"
-#include "dsp_maths.h" // sin, cos, isqrt
+#include "integer_maths.h" // isqrt, ampldb
 #include <stddef.h> //NULL
 #include <string.h> //strcpy
 
@@ -68,52 +68,6 @@ int ampldb_func (cmd_context_s* ctxt) {
     obj_consume(&(ctxt->params));
 
 	obj_add_num(&(ctxt->ret), ampldb(lo, hi));
-    return 1;
-}
-
-
-int sine_func (cmd_context_s* ctxt) {
-	int n;
-	int samples;
-
-	if (get_data_obj_type(ctxt->params) != OBJ_TYPE_NUM) {
-		printf_f(STDERR, not_a_number);
-		return 0;
-	}
-	n = ctxt->params->n;
-	obj_consume(&(ctxt->params));
-
-	if (get_data_obj_type(ctxt->params) != OBJ_TYPE_NUM) {
-		printf_f(STDERR, not_a_number);
-		return 0;
-	}
-	samples = ctxt->params->n;
-	obj_consume(&(ctxt->params));
-
-	obj_add_num(&(ctxt->ret), sin_func(n, samples));
-	return 1;
-}
-
-
-int cosine_func (cmd_context_s* ctxt) {
-    int n;
-    int samples;
-
-    if (get_data_obj_type(ctxt->params) != OBJ_TYPE_NUM) {
-        printf_f(STDERR, not_a_number);
-        return 0;
-    }
-    n = ctxt->params->n;
-    obj_consume(&(ctxt->params));
-
-    if (get_data_obj_type(ctxt->params) != OBJ_TYPE_NUM) {
-        printf_f(STDERR, not_a_number);
-        return 0;
-    }
-    samples = ctxt->params->n;
-    obj_consume(&(ctxt->params));
-
-    obj_add_num(&(ctxt->ret), cos_func(n, samples));
     return 1;
 }
 
@@ -883,8 +837,6 @@ int setup_commands (void) {
 	keyword_add("rnd", "(<seed>)", rnd_func);
 	keyword_add("sqrt", "(n)", sqrt_func);
 	keyword_add("ampldb", "(lo, hi)", ampldb_func);
-	keyword_add("sin", "(n, cycles)", sine_func);
-	keyword_add("cos", "(n, cycles)", cosine_func);
 	keyword_add("fmt", "(\"fmt\", ...)", fmt_func);
 
 

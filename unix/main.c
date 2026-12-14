@@ -11,7 +11,7 @@
 #include "instances.h"
 #include "unixfs_wrapper.h"
 #include "os/terminal_input.h"
-#include "pcmstream/pcmstream.h"
+#include "dsp_lib/pcmstream.h"
 
 
 

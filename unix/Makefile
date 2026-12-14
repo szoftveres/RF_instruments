@@ -8,7 +8,7 @@ PROGRAM = instr_os_unix
 
 
 # This is pretty much the config
-SUBDIRS = pcmstream os
+SUBDIRS = dsp_lib os
 .PHONY : $(SUBDIRS) clean
 
 INCLUDES += $(foreach sd,$(SUBDIRS),-I ../$(sd))
@@ -20,7 +20,7 @@ export PLATFORM_CC = gcc
 export PLATFORM_LD = gcc
 export PLATFORM_AR = ar
 export PLATFORM_CFLAGS = -Wno-unused-parameter -Wall -Wextra -O0 $(INCLUDES)
-export PLATFORM_LDFLAGS = -lm -lpulse-simple
+export PLATFORM_LDFLAGS = -lpulse-simple
 
 ## Objects that must be built in order to link
 OBJECTS =                                               \

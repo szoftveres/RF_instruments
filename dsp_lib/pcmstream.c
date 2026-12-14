@@ -1,12 +1,14 @@
 #include "pcmstream.h"
 #include "../os/globals.h"
-#include "../os/dsp_maths.h"
+#include "dsp_func.h"
+#include "../os/integer_maths.h"
 #include "../os/keyword.h"
 #include "../os/hal_plat.h" // t_malloc, t_free
 
 #include <string.h>
 
 char* name_expected = "Filename expected\n";
+char* expr_expected = "Expression expected\n";
 
 int wav_read_header (fs_broker_t* fs, int fd, int* samplerate, int* channels, int* bytespersample, int* samples) {
 	riff_header_t riff;
@@ -439,425 +441,6 @@ int freqsink_setup (fifo_t* in_stream, int fc, int samples) {
 }
 
 
-/* ====================*/
-/*    RXMODEM sink     */
-
-
-// (Barker 4) x -(Barker 4)
-#define PKT_PREAMBLE1 (0xB4)
-// (Barker 5) x -(Barker 3)
-#define PKT_PREAMBLE2 (0xE9)
-
-
-#define PACKET_PAYLOAD_MAX (32)
-
-typedef union __attribute__((packed)) modem_packet_u {
-	uint8_t byte[0];
-	struct __attribute__((packed)) {
-		uint8_t preamble1;
-		uint8_t preamble2;
-		uint8_t len;
-		//uint8_t ctrl;
-        uint8_t crc;
-		char payload[PACKET_PAYLOAD_MAX];
-	};
-} modem_packet_t;
-
-
-#define PACKET_TOTAL_LEN(l) ((int)(l) + ((int)sizeof(modem_packet_t) - PACKET_PAYLOAD_MAX))
-
-int packetize (modem_packet_t* p, void *data, int len) {
-    if (len > PACKET_PAYLOAD_MAX) {
-        return 0;
-    }
-    p->len = (uint8_t)len;
-    p->crc = 0;
-    p->preamble1 = PKT_PREAMBLE1;
-    p->preamble2 = PKT_PREAMBLE2;
-    if (len) {
-        memcpy(p->payload, data, len);
-    }
-    p->crc = crc8(p->byte, PACKET_TOTAL_LEN(p->len));
-    return len;
-}
-
-int depacketize (modem_packet_t* p, void **data) {
-    uint8_t crc = 0;
-    if (p->len > PACKET_PAYLOAD_MAX) {
-        return -1;
-    }
-    if (data) {
-        *data = p->payload;
-    }
-    crc = p->crc;
-    p->crc = 0;
-    if (crc8(p->byte, PACKET_TOTAL_LEN(p->len)) != crc) {
-        return -1;
-    }
-    return p->len;
-}
-
-
-#define MODEM_BPSK_BAUDRATE (400)
-#define MODEM_RX_OVERSAMPLE_RATE (5)
-
-typedef struct modem_context_s {
-	int fft_len;
-	int fc;
-	dds_t* mixer;
-	fifo_t* in_stream;
-	fifo_t* out_stream;
-	int* i;
-	int* q;
-	int wp;
-	int sync;
-
-	int cm;
-	int cmi;
-
-	modem_packet_t packet;
-	int pp;
-
-    uint8_t byte[MODEM_RX_OVERSAMPLE_RATE]; // XXX malloc
-    int bitcounter;
-
-	struct {  //         Decimating filter
-		int *buf_i;
-		int *buf_q;
-		int bp;          // This tracks the incoming samples
-
-		int *tap;
-		int taps;
-		int norm; // sum of taps, for normalization
-
-		int target_fs;
-		int dec; // decimation factor
-	} ds;
-
-    struct {
-	    int* bitval;
-    };
-
-	int stuck_sample;
-	uint16_t sample;
-} modem_context_t;
-
-
-
-task_rc_t bpsk_rxmodem_task (void* context) {
-	uint16_t sample;
-	modem_context_t *c = (modem_context_t*)context;
-	int rss;
-
-	if (!c->in_stream->writers) {
-		return TASK_RC_END;
-	}
-
-	if (!fifo_pop(c->in_stream, &sample)) {
-		return TASK_RC_YIELD;
-	}
-	if (!c->ds.dec) { // fs received
-
-		c->mixer = dds_create(((int)sample), c->fc, sinewave);
-
-		c->ds.dec = ((int)sample) / c->ds.target_fs; //  dec =   fs / target fs
-
-        c->ds.taps = fir_ntaps(c->ds.dec, 2);
-        c->ds.tap = fir_create_taps(c->ds.dec, 2);
-        c->ds.norm = fir_normf(c->ds.tap, c->ds.taps);
-        printf_f(STDERR, "rx: fs:%i fc:%i len:%i dec:%i taps:%i\n", ((int)sample), c->fc, c->fft_len, c->ds.dec, c->ds.taps);
-		c->ds.buf_i = (int*)t_malloc(c->ds.taps * sizeof(int));
-		c->ds.buf_q = (int*)t_malloc(c->ds.taps * sizeof(int));
-
-		c->wp = 0;
-		c->ds.bp = 0;
-		c->pp = -1;
-
-		return TASK_RC_YIELD;
-	}
-
-    if (c->pp == PACKET_TOTAL_LEN(c->packet.len)) { // We're done
-        int len = depacketize(&(c->packet), NULL);
-        if (len >= 0) {
-        	printf_f(STDERR, "pkt:[%s]\n", c->packet.payload);
-        }
-        c->pp = -1;
-        c->packet.len = PACKET_PAYLOAD_MAX;
-        return TASK_RC_YIELD;
-    }
-
-	// Downconverting to baseband
-	int i_a;
-	int q_a;
-	dds_next_sample(c->mixer, &i_a, &q_a);
-	c->ds.buf_i[c->ds.bp] = (((int)sample) - 32768) * i_a / MAGNITUDE_CONST;
-	c->ds.buf_q[c->ds.bp] = (((int)sample) - 32768) * q_a / MAGNITUDE_CONST;
-
-
-	c->ds.bp++;
-	if (c->ds.bp < c->ds.taps) {
-		return TASK_RC_YIELD;
-	}
-	c->ds.bp -= c->ds.dec;  // due to memmove in fir_work
-
-	// Downsampling (lowpass and decimate)
-	c->wp = (c->wp + 1) % c->fft_len;              // move WP
-
-    i_a = c->i[c->wp];              // Delayed conjugate
-    q_a = -(c->q[c->wp]);           // Delayed conjugate
-	c->i[c->wp] = fir_work(c->ds.buf_i, c->ds.tap, c->ds.taps, c->ds.dec) / c->ds.norm;
-	c->q[c->wp] = fir_work(c->ds.buf_q, c->ds.tap, c->ds.taps, c->ds.dec) / c->ds.norm;
-
-    // Polar discriminator
-    cplx_mul(&i_a, &q_a, c->i[c->wp], c->q[c->wp], MAGNITUDE_CONST);
-    c->bitval[c->wp] = i_a;
-    //c->bitval[c->wp] = ((i_a * c->i[c->wp]) - (q_a * c->q[c->wp])) / MAGNITUDE_CONST;
-    // We only care about the real part after the polar discriminator
-
-    int bit = 0;
-    // matched filter
-    for (int i = 0; i != c->fft_len; i++) {
-        bit += c->bitval[i];
-    }
-    bit /= c->fft_len;
-    rss = ((bit < 0) ? -bit : bit);
-    c->byte[c->wp] <<= 1;
-    c->byte[c->wp] |= (bit > 0 ? 0x00 : 0x01);
-
-	switch (c->pp) {
-		case -1: { // trying to sync to the preamble
-			if (c->byte[c->wp] == PKT_PREAMBLE1) {
-				c->sync = 0;
-				c->cm = rss;
-				c->cmi = c->sync;
-				c->pp += 1;  // Advance to the next state
-                c->packet.byte[c->pp] = c->byte[c->wp];
-			}
-			return TASK_RC_YIELD;
-		};
-		case 0: { // Found a valid preamble, let's find the max
-			c->sync += 1;
-			if ((c->byte[c->wp] == PKT_PREAMBLE1) && (rss > c->cm)) { // Found a better peak
-				c->cm = rss;
-				c->cmi = c->sync;
-			}
-			if (c->sync > (c->fft_len - 2)) {
-				c->sync = (c->fft_len - c->sync) + c->cmi; // Samples to skip for best sync to the next symbol
-                c->bitcounter = 0;
-				c->pp += 1; // Advance to the next state
-			}
-			return TASK_RC_YIELD;
-		};
-    }
-
-	c->sync -= 1;
-	if (c->sync) { // Just sinking samples
-		return TASK_RC_YIELD;
-	}
-
-	c->sync = c->fft_len;
-    c->bitcounter++;
-    if (c->bitcounter < 8) {
-        return TASK_RC_YIELD;
-    }
-    c->bitcounter = 0;
-
-	c->packet.byte[c->pp] = c->byte[c->wp];
-	c->cm += rss;
-	c->sync = c->fft_len;
-	if (((c->pp == 1) && (c->packet.byte[c->pp] != PKT_PREAMBLE2)) ||
-        (c->packet.len > PACKET_PAYLOAD_MAX)) {
-		c->pp = -1; // We lost it
-		c->wp = 0;
-		return TASK_RC_YIELD;
-	}
-	c->pp += 1; // Advance to the next stage
-
-	return TASK_RC_YIELD;
-}
-
-void modemcontext_celanup (void* context) {
-	modem_context_t *c = (modem_context_t*)context;
-    if (c->in_stream) {
-	    c->in_stream->readers--;
-    }
-    if (c->out_stream) {
-	    c->out_stream->writers--;
-    }
-	if (c->i) {
-		t_free(c->i);
-	}
-	if (c->q) {
-		t_free(c->q);
-	}
-	if (c->bitval) {
-		t_free(c->bitval);
-	}
-	if (c->mixer) {
-		dds_destroy(c->mixer);
-	}
-	if (c->ds.tap) {
-		t_free(c->ds.tap);
-	}
-	if (c->ds.buf_i) {
-		t_free(c->ds.buf_i);
-	}
-	if (c->ds.buf_q) {
-		t_free(c->ds.buf_q);
-	}
-	t_free(context);
-}
-
-
-//  MODEM_BPSK_BAUDRATE
-int rxmodem_setup (fifo_t* in_stream, int fc) {
-	if (!in_stream) {
-		return 0;
-	}
-	modem_context_t* context = (modem_context_t*)t_malloc(sizeof(modem_context_t));
-	memset(context, 0x00, sizeof(modem_context_t));
-	context->in_stream = in_stream;
-	context->in_stream->readers++;
-	context->fc = fc; // main carrier
-	context->mixer = NULL; // yet unknown, fs depends on the sample rate
-
-	context->fft_len = MODEM_RX_OVERSAMPLE_RATE; // carrier pairs * Nyquist * Oversample rate
-
-	context->i = (int*)t_malloc(context->fft_len * sizeof(int));
-	context->q = (int*)t_malloc(context->fft_len * sizeof(int));
-	context->bitval = (int*)t_malloc(context->fft_len * sizeof(int));
-
-	context->ds.target_fs = context->fft_len * MODEM_BPSK_BAUDRATE;
-
-	context->ds.dec = 0;
-    context->packet.len = PACKET_PAYLOAD_MAX;
-
-	scheduler_install_task(scheduler, bpsk_rxmodem_task, modemcontext_celanup, context);
-
-	return 1;
-}
-
-
-///////////////////////////////////////////////////////////////////////////
-
-
-task_rc_t bpsk_txmodem_task (void* context) {
-    modem_context_t *c = (modem_context_t*)context;
-
-    if (c->stuck_sample) {
-        if (!c->out_stream->readers) {
-            return TASK_RC_END;
-        }
-        if (!fifo_push(c->out_stream, &(c->sample))) {
-            return TASK_RC_YIELD;
-        }
-        c->stuck_sample = 0;
-    }
-
-    if (c->pp > PACKET_TOTAL_LEN(c->packet.len) + 1) { // We're done with the packet
-        if (c->out_stream->readers && !fifo_isempty(c->out_stream)) {
-            return TASK_RC_YIELD; // Wait for all the samples to go out
-        }
-        return TASK_RC_END;
-    }
-
-    if (c->wp) { // Upconvert c->i[c->ds.bp] c->q[c->ds.bp] and send out
-        c->wp -= 1;
-
-        int i_mix;
-        int q_mix;
-        dds_next_sample(c->mixer, &i_mix, &q_mix);
-        c->sample = (((c->i[c->ds.bp] * i_mix) + (c->q[c->ds.bp] * q_mix)) / MAGNITUDE_CONST) + 32768;
-
-        if (!c->out_stream->readers) {
-            return TASK_RC_END;
-        }
-        if (fifo_push(c->out_stream, &(c->sample))) {
-            return TASK_RC_AGAIN;
-        }
-        c->stuck_sample = 1;
-        return TASK_RC_YIELD;
-    }
-    c->wp = c->ds.dec;
-
-
-    c->ds.bp += 1;
-    if (c->ds.bp < c->fft_len) { // Go to the next baseband (oversampled) sample
-        return TASK_RC_AGAIN;
-    }
-    c->ds.bp = 0;
-
-
-    uint8_t nextbit = c->byte[c->ds.bp] & 0x80;
-    c->byte[c->ds.bp] <<= 1;
-    if (nextbit) { // differential encoding
-        c->i[c->ds.bp] *= -1;
-    }
-
-    c->bitcounter++;
-    if (c->bitcounter < 8) {
-        return TASK_RC_YIELD;
-    }
-    c->bitcounter = 0;
-
-    // Next byte
-    c->pp += 1;
-
-    if (c->pp < 0) {
-        c->byte[c->ds.bp] = 0;
-        c->i[c->ds.bp] = 16384;
-        c->q[c->ds.bp] = 0;
-    } else if (c->pp < PACKET_TOTAL_LEN(c->packet.len)) {
-        c->byte[c->ds.bp] = c->packet.byte[c->pp];
-        //console_printf("  -->  Tx encoding symbol %i", c->pp);
-    } else {
-        c->byte[c->ds.bp] = 0;
-    }
-
-    return TASK_RC_AGAIN;
-}
-
-
-int txmodem_setup (fifo_t* out_stream, int fs, int fc, char* msg) {
-    if (!out_stream) {
-        return 0;
-    }
-    modem_context_t* context = (modem_context_t*)t_malloc(sizeof(modem_context_t));
-    memset(context, 0x00, sizeof(modem_context_t));
-    context->out_stream = out_stream;
-    context->out_stream->writers++;
-    context->fc = fc; // main carrier
-    context->mixer = dds_create(fs, context->fc, sinewave);
-    context->fft_len = 1; // carrier pairs * Nyquist * Oversample rate
-    context->i = (int*)t_malloc(context->fft_len * sizeof(int));
-    memset(context->i, 0x00, context->fft_len * sizeof(int));
-    context->q = (int*)t_malloc(context->fft_len * sizeof(int));
-    memset(context->q, 0x00, context->fft_len * sizeof(int));
-
-    context->ds.target_fs = context->fft_len * MODEM_BPSK_BAUDRATE;
-    context->ds.dec = fs / context->ds.target_fs;
-
-    packetize(&(context->packet), msg, strlen(msg)+1);
-
-    context->stuck_sample = 0;
-
-    context->pp = -2;   // XXX should be -2
-    context->bitcounter = 7;
-    context->wp = 0;
-    context->ds.bp = context->fft_len;
-
-    printf_f(STDERR, "tx: fs:%i fc:%i len:%i\n", fs, context->fc, context->fft_len);
-
-    uint16_t u16samplerate = (uint16_t)fs;
-    fifo_push(context->out_stream, &u16samplerate);
-
-
-    scheduler_install_task(scheduler, bpsk_txmodem_task, modemcontext_celanup, context);
-
-    return 1;
-}
-
-
 /* ========================== */
 /* Generic PCM audio source */
 
@@ -1047,50 +630,6 @@ int cmd_decfir (cmd_context_s* ctxt) {
 		return 0;
 	}
 	return decfir_setup(ctxt->in, ctxt->out, dec, bf);
-}
-
-
-
-
-int cmd_txmsg (cmd_context_s* ctxt) {
-	int fs;
-	int fc;
-    int rc;
-    char* msg;
-	if (get_data_obj_type(ctxt->params) != OBJ_TYPE_NUM) {
-		printf_f(STDERR, "fs needed\n");
-		return 0;
-	}
-	fs = ctxt->params->n;
-	obj_consume(&(ctxt->params));
-	if (get_data_obj_type(ctxt->params) != OBJ_TYPE_NUM) {
-		printf_f(STDERR, "fc needed\n");
-		return 0;
-	}
-	fc = ctxt->params->n;
-	obj_consume(&(ctxt->params));
-
-    if (get_data_obj_type(ctxt->params) != OBJ_TYPE_STR) {
-    	printf_f(STDERR, "msg needed\n");
-		return 0;
-    }
-    msg = t_strdup(ctxt->params->str);
-    obj_consume(&(ctxt->params));
-
-	rc = txmodem_setup(ctxt->out, fs, fc, msg);
-    t_free(msg);
-    return rc;
-}
-
-int cmd_rxmsg (cmd_context_s* ctxt) {
-	int fc;
-	if (get_data_obj_type(ctxt->params) != OBJ_TYPE_NUM) {
-		printf_f(STDERR, "fc needed\n");
-		return 0;
-	}
-	fc = ctxt->params->n;
-	obj_consume(&(ctxt->params));
-	return rxmodem_setup(ctxt->in, fc);
 }
 
 
@@ -1332,11 +871,59 @@ int cmd_freqsink (cmd_context_s* ctxt) {
 }
 
 
-void pcmstream_cmds_setup (void) {
-    // DSP chain ===============================
-    keyword_add("rxmsg", "->rxmsg [fc]", cmd_rxmsg);
-    keyword_add("txmsg", "[fs] [fc]->", cmd_txmsg);
+int sine_func (cmd_context_s* ctxt) {
+    int n;
+    int samples;
 
+    if (get_data_obj_type(ctxt->params) != OBJ_TYPE_NUM) {
+        printf_f(STDERR, expr_expected);
+        return 0;
+    }
+    n = ctxt->params->n;
+    obj_consume(&(ctxt->params));
+
+    if (get_data_obj_type(ctxt->params) != OBJ_TYPE_NUM) {
+        printf_f(STDERR, expr_expected);
+        return 0;
+    }
+    samples = ctxt->params->n;
+    obj_consume(&(ctxt->params));
+
+    obj_add_num(&(ctxt->ret), sin_func(n, samples));
+    return 1;
+}
+
+int cosine_func (cmd_context_s* ctxt) {
+    int n;
+    int samples;
+
+    if (get_data_obj_type(ctxt->params) != OBJ_TYPE_NUM) {
+        printf_f(STDERR, expr_expected);
+        return 0;
+    }
+    n = ctxt->params->n;
+    obj_consume(&(ctxt->params));
+
+    if (get_data_obj_type(ctxt->params) != OBJ_TYPE_NUM) {
+        printf_f(STDERR, expr_expected);
+        return 0;
+    }
+    samples = ctxt->params->n;
+    obj_consume(&(ctxt->params));
+
+    obj_add_num(&(ctxt->ret), cos_func(n, samples));
+    return 1;
+}
+
+
+
+
+void pcmstream_cmds_setup (void) {
+    // Some utils ==============================
+    keyword_add("sin", "(n, cycles)", sine_func);
+    keyword_add("cos", "(n, cycles)", cosine_func);
+
+    // DSP chain ===============================
     keyword_add("noise", "[fs] [samples]->", cmd_noise);
     keyword_add("cwsrc", "[fs] [freq] [samples]->", cmd_cwsrc);
     keyword_add("nullsnk", "->NULL", cmd_nullsink);

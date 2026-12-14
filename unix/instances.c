@@ -5,7 +5,7 @@
 #include <string.h> // memcpy
 #include <stdio.h> // EOF
 #include "os/hal_plat.h" // malloc free
-#include "pcmstream/modem.h" // modem
+#include "dsp_lib/modem.h" // modem
 
 //static const char* invalid_val = "Invalid value \'%i\'\n";
 static const char* name_expected = "Name expected\n";
