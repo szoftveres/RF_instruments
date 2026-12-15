@@ -8,6 +8,9 @@
 #include "os/parser.h"
 #include "os/fatsmall_fs.h"
 #include "instances.h"
+#include "bioscalls.h"
+#include "cpuutils.h"
+#include "malloc.h"
 #include "os/terminal_input.h"
 
 
@@ -36,9 +39,8 @@ void put_online_char (char c) {
 
 int main (void) {
 
-    int aa;
-
-  console_printf("Init start, brk: %x, aa:%x", &brk__, &aa);
+  console_printf_e("Init (brk__:0x%4x,CS:0x%4x,DS:0x%4x,SS:0x%4x) ... ",
+                  &brk__, get_cs(), get_ds(), get_ss());
 
   scheduler = scheduler_create();
   if (!scheduler) {
@@ -52,7 +54,7 @@ int main (void) {
 	  cpu_halt();
   }
 
-  program = program_create(20, 80); // 20 lines, 80 characters each -> 1.6k max program size
+  program = program_create(24, 80); // 24 lines, 80 characters
   if (!program) {
       console_printf("program init error");
       cpu_halt();
@@ -130,6 +132,7 @@ int main (void) {
   }
   stdiostack_push(&iostack, fcon, fcon, fcon);
 
+  console_printf("done. %iB free", heap_free_bytes());
 
   command_line_loop();
   console_printf("\nDone");

@@ -8,6 +8,20 @@ int ampldb (int lo, int hi);
 
 int magnitude (int i, int q);
 
+extern const int sinewave[];
+#define MAGNITUDE_CONST (256)
+
+int sin_func (int n, int samples);
+int cos_func (int n, int samples);
+int raised_cos_window (int n, int samples);
+int sine_window (int n, int samples);
+int sinc_func (int n, int samples);
+
+void dft_bucket (int *in, int *i_out, int *q_out, int bucket, int length);
+void dft_bucket_iq (int *in_i, int *in_q, int *i_out, int *q_out, int bucket, int length);
+void ift_sample_iq (int *in_i, int *in_q, int *i_out, int *q_out, int sample, int length);
+
+
 void cplx_mul (int *i, int *q, int i_b, int q_b, int norm);
 void cplx_div (int *i, int *q, int i_b, int q_b, int norm);
 int cplx_inv (int *i, int *q, int norm);

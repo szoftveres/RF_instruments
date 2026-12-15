@@ -63,6 +63,167 @@ int magnitude (int i, int q) {
 /* ================================ */
 
 
+const int sinewave[] = {
+        0,          6,         13,         19,
+       25,         31,         37,         44,
+       50,         56,         62,         68,
+       74,         80,         86,         92,
+       98,        103,        109,        115,
+      120,        126,        131,        136,
+      142,        147,        152,        157,
+      162,        167,        171,        176,
+      180,        185,        189,        193,
+      197,        201,        205,        208,
+      212,        215,        219,        222,
+      225,        228,        231,        233,
+      236,        238,        240,        242,
+      244,        246,        247,        249,
+      250,        251,        252,        253,
+      254,        254,        255,        255,
+      255,        255,        255,        254,
+      254,        253,        252,        251,
+      250,        249,        247,        246,
+      244,        242,        240,        238,
+      236,        233,        231,        228,
+      225,        222,        219,        215,
+      212,        208,        205,        201,
+      197,        193,        189,        185,
+      180,        176,        171,        167,
+      162,        157,        152,        147,
+      142,        136,        131,        126,
+      120,        115,        109,        103,
+       98,         92,         86,         80,
+       74,         68,         62,         56,
+       50,         44,         37,         31,
+       25,         19,         13,          6,
+        0,         -6,        -13,        -19,
+      -25,        -31,        -37,        -44,
+      -50,        -56,        -62,        -68,
+      -74,        -80,        -86,        -92,
+      -98,       -103,       -109,       -115,
+     -120,       -126,       -131,       -136,
+     -142,       -147,       -152,       -157,
+     -162,       -167,       -171,       -176,
+     -180,       -185,       -189,       -193,
+     -197,       -201,       -205,       -208,
+     -212,       -215,       -219,       -222,
+     -225,       -228,       -231,       -233,
+     -236,       -238,       -240,       -242,
+     -244,       -246,       -247,       -249,
+     -250,       -251,       -252,       -253,
+     -254,       -254,       -255,       -255,
+     -255,       -255,       -255,       -254,
+     -254,       -253,       -252,       -251,
+     -250,       -249,       -247,       -246,
+     -244,       -242,       -240,       -238,
+     -236,       -233,       -231,       -228,
+     -225,       -222,       -219,       -215,
+     -212,       -208,       -205,       -201,
+     -197,       -193,       -189,       -185,
+     -180,       -176,       -171,       -167,
+     -162,       -157,       -152,       -147,
+     -142,       -136,       -131,       -126,
+     -120,       -115,       -109,       -103,
+      -98,        -92,        -86,        -80,
+      -74,        -68,        -62,        -56,
+      -50,        -44,        -37,        -31,
+      -25,        -19,        -13,         -6
+};
+
+
+#define LOOKUP_LEN    (sizeof(sinewave)/sizeof(sinewave[0]))
+
+
+int sin_func (int n, int samples) {
+    return sinewave[((n * LOOKUP_LEN) / samples) % LOOKUP_LEN];
+}
+
+
+int cos_func (int n, int samples) {
+    return sinewave[(((n * LOOKUP_LEN) / samples) + (LOOKUP_LEN / 4)) % LOOKUP_LEN];
+}
+
+
+int raised_cos_window (int n, int samples) {
+	return -cos_func(n, samples-1) + 2047;
+}
+
+
+int sine_window (int n, int samples) {
+	return sin_func(n, (samples-1) * 2);
+}
+
+
+int sinc_func (int n, int samples) {
+	if (n) {
+		return (sin_func(n, samples) / n);
+	} else {
+		return (sin_func(n+1, samples) * ((samples * 2)+1) / (samples * 2));  // XXX this is not correct
+	}
+}
+
+
+/* Discrete Fourier Transform of real waveform */
+void dft_bucket (int *in, int *i_out, int *q_out, int bucket, int length) {
+    int sample;
+
+	*i_out = 0;
+    *q_out = 0;
+
+	for (sample = 0; sample != length; sample++) {
+		 int s_idx = (bucket * sample) % length;
+
+		 *i_out += ((in[sample] * cos_func(s_idx, length)) / MAGNITUDE_CONST);
+		 *q_out -= ((in[sample] * sin_func(s_idx, length)) / MAGNITUDE_CONST);
+	 }
+	 *i_out /= length;
+	 *q_out /= length;
+}
+
+
+/* Complex Discrete Fourier Transform */
+void dft_bucket_iq (int *in_i, int *in_q, int *i_out, int *q_out, int bucket, int length) {
+    int sample;
+
+	*i_out = 0;
+    *q_out = 0;
+
+	for (sample = 0; sample != length; sample++) {
+		 int s_idx = (bucket * sample) % length;
+
+		 *i_out += (in_i[sample] * cos_func(s_idx, length));
+		 *i_out += (in_q[sample] * sin_func(s_idx, length));
+		 *q_out -= (in_i[sample] * sin_func(s_idx, length));
+		 *q_out += (in_q[sample] * cos_func(s_idx, length));
+	 }
+	 *i_out /= (length * MAGNITUDE_CONST);
+	 *q_out /= (length * MAGNITUDE_CONST);
+}
+
+
+/* Complex Discrete Inverse Fourier Transform */
+void ift_sample_iq (int *in_i, int *in_q, int *i_out, int *q_out, int sample, int length) {
+    int bucket;
+
+	*i_out = 0;
+    *q_out = 0;
+
+	for (bucket = 0; bucket != length; bucket++) {
+		 int s_idx = (sample * bucket) % length;
+
+		 *i_out += (in_i[bucket] * cos_func(s_idx, length));
+		 *i_out -= (in_q[bucket] * sin_func(s_idx, length));
+		 *q_out += (in_i[bucket] * sin_func(s_idx, length));
+		 *q_out += (in_q[bucket] * cos_func(s_idx, length));
+	 }
+	 *i_out /= length;
+	 *q_out /= length;
+}
+
+
+/* ================================ */
+
+
 void cplx_mul (int *i, int *q, int i_b, int q_b, int norm) {
     if ((*i > 49151) || (*q > 49151) || (*i < -49152) || (*q < -49152)) {
         printf_f(STDERR, "mul 1 overflow");

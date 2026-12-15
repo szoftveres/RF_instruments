@@ -25,6 +25,9 @@ export PLATFORM_LDFLAGS = -march=i8086 -mtune=i8086 -nostdlib -ffreestanding -T 
 ## Objects that must be built in order to link
 OBJECTS =                                               \
                         $(OBJDIR)/asmstart.o            \
+                        $(OBJDIR)/bioscalls.o           \
+                        $(OBJDIR)/cpuutils.o            \
+                        $(OBJDIR)/cpuutils_asm.o        \
                         $(OBJDIR)/main.o                \
                         $(OBJDIR)/instances.o           \
                         $(OBJDIR)/hal_plat.o            \
@@ -58,6 +61,7 @@ clean:
 	rm -rf $(OBJECTS)
 	rm -rf $(PROGRAM).elf
 	rm -rf $(PROGRAM).bin
+	rm -rf $(PROGRAM).objdump
 	for dir in $(SUBDIRS); do $(MAKE) clean -C $$dir; done
 	rm -rf $(SUBDIRS)
 

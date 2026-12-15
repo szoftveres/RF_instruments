@@ -8,7 +8,6 @@
 #include <string.h>
 
 char* name_expected = "Filename expected\n";
-char* expr_expected = "Expression expected\n";
 
 int wav_read_header (fs_broker_t* fs, int fd, int* samplerate, int* channels, int* bytespersample, int* samples) {
 	riff_header_t riff;
@@ -871,57 +870,7 @@ int cmd_freqsink (cmd_context_s* ctxt) {
 }
 
 
-int sine_func (cmd_context_s* ctxt) {
-    int n;
-    int samples;
-
-    if (get_data_obj_type(ctxt->params) != OBJ_TYPE_NUM) {
-        printf_f(STDERR, expr_expected);
-        return 0;
-    }
-    n = ctxt->params->n;
-    obj_consume(&(ctxt->params));
-
-    if (get_data_obj_type(ctxt->params) != OBJ_TYPE_NUM) {
-        printf_f(STDERR, expr_expected);
-        return 0;
-    }
-    samples = ctxt->params->n;
-    obj_consume(&(ctxt->params));
-
-    obj_add_num(&(ctxt->ret), sin_func(n, samples));
-    return 1;
-}
-
-int cosine_func (cmd_context_s* ctxt) {
-    int n;
-    int samples;
-
-    if (get_data_obj_type(ctxt->params) != OBJ_TYPE_NUM) {
-        printf_f(STDERR, expr_expected);
-        return 0;
-    }
-    n = ctxt->params->n;
-    obj_consume(&(ctxt->params));
-
-    if (get_data_obj_type(ctxt->params) != OBJ_TYPE_NUM) {
-        printf_f(STDERR, expr_expected);
-        return 0;
-    }
-    samples = ctxt->params->n;
-    obj_consume(&(ctxt->params));
-
-    obj_add_num(&(ctxt->ret), cos_func(n, samples));
-    return 1;
-}
-
-
-
-
 void pcmstream_cmds_setup (void) {
-    // Some utils ==============================
-    keyword_add("sin", "(n, cycles)", sine_func);
-    keyword_add("cos", "(n, cycles)", cosine_func);
 
     // DSP chain ===============================
     keyword_add("noise", "[fs] [samples]->", cmd_noise);

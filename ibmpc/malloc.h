@@ -6,6 +6,7 @@
 void* malloc (size_t len);
 void free (void *p);
 
+int heap_free_bytes (void);
 
 #endif
 

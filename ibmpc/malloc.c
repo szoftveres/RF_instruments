@@ -70,14 +70,22 @@ void free (void *p) {
     return;
 }
 
-#include "hal_plat.h"
-
 void chunklist_init (void) {
     chunk_t* it = (chunk_t*)&brk__;
     it->free = 1;
     it->size = SLOTSIZE - (size_t)(&brk__) - (SLOTSIZE / 8);
-    console_printf("heap_free:%i", it->size);
     it->next = NULL;
 }
 
 
+int heap_free_bytes (void) {
+    int b = 0;
+    chunk_t* it = (chunk_t*)&brk__;
+
+    for (; it; it = it->next) {
+        if (it->free) {
+            b += it->size;
+        }
+    }
+    return b;
+}
