@@ -4,7 +4,26 @@ Implements [this System Software](https://github.com/szoftveres/RF_instruments/t
 
 The build results in a position-independent binary, packaged into a 64kByte file, which the boot sector loader finds on the boot disk, loads into memory and runs. The boot sector loader source code is under [diskimg/bootsector](https://github.com/szoftveres/RF_instruments/tree/main/ibmpc/diskimg/bootsector).
 
+### Memory layout
+
 The memory model is *small*, i.e. everything (text, bss, data, heap, stack) fits into a single 64 kByte page (cs == ss == ds). This is not a technically necessary restriction, just simplifies the design as long as space is not an issue.
+
+A 16kB RAM drive with a minimalist file system is occupying the adjacent memory segment.
+```
++----------+ - - - - - -
+|  .text   |
+|  .data   |
+|  .bss    |
+|  brk__   |   0x0800
+|  heap    |
+|  stack   |
++----------+ - - - - - -
+|          |
+|  16 kB   |
+| RAM drive|   0x1800
+|          |
++----------+ - - - - - -
+```
 
 ### Toolchian and build
 

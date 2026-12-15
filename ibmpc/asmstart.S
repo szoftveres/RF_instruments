@@ -1,11 +1,3 @@
-###########################################
-## XXX Auto generated, DO NOT MODIFY XXX ##
-##                                       ##
-## This file resides under common/,      ##
-## each build overwrites this file       ##
-## under the individual subdirs          ##
-###########################################
-
 
 .code16
 .arch i8086  #,nojumps             # see documentation

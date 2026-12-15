@@ -37,6 +37,31 @@ void put_online_char (char c) {
 }
 
 
+#define RAMDRIVE_PAGE (128)
+#define RAMDRIVE_SIZE (16384)
+#define RAMDRIVE_MAX_PAGEADDRESS ((RAMDRIVE_SIZE) / (RAMDRIVE_PAGE))
+
+
+int
+ramdrive_read_page (blockdevice_t* blockdevice, int pageaddress) {
+	if (pageaddress >= RAMDRIVE_MAX_PAGEADDRESS) {
+		return 0;
+	}
+    far_memcpy(get_ds(), blockdevice->buffer, blockdevice->context, (pageaddress * RAMDRIVE_PAGE), RAMDRIVE_PAGE);
+	return RAMDRIVE_PAGE;
+}
+
+
+int
+ramdrive_write_page (blockdevice_t* blockdevice, int pageaddress) {
+	if (pageaddress >= RAMDRIVE_MAX_PAGEADDRESS) {
+		return 0;
+	}
+    far_memcpy(blockdevice->context, (pageaddress * RAMDRIVE_PAGE), get_ds(), blockdevice->buffer, RAMDRIVE_PAGE);
+	return RAMDRIVE_PAGE;
+}
+
+
 int main (void) {
 
   console_printf_e("Init (brk__:0x%4x,CS:0x%4x,DS:0x%4x,SS:0x%4x) ... ",
@@ -47,6 +72,24 @@ int main (void) {
 	  console_printf("scheduler init error");
 	  cpu_halt();
   }
+
+  blockdevice_t *ramdrive = blockdevice_create(RAMDRIVE_PAGE,
+                                               RAMDRIVE_MAX_PAGEADDRESS,
+                                               ramdrive_read_page,
+                                               ramdrive_write_page,
+                                               get_ds() + 0x1000); // Next adjacent segment
+  if (!ramdrive) {
+	  console_printf("RAMDRIVE init error");
+	  cpu_halt();
+  }
+
+  fs_t *ramfs = fs_create(ramdrive);
+  if (!ramfs) {
+      console_printf("ramFS init error");
+      cpu_halt();
+  }
+  fs_format(ramfs, 16); // Always format the ramdrive at each stratup
+
 
   fs = fs_broker_create();
   if (!fs) {
@@ -100,6 +143,20 @@ int main (void) {
 	  console_printf("file reg error");
 	  cpu_halt();
   }
+
+  fs_broker_register_fs(fs,
+                        ramfs,
+						'M',
+                        (int (*)(void*, char*, int)) fs_open,
+						(void (*) (void*, int)) fs_close,
+						(void (*) (void*, int)) fs_rewind,
+						(int (*) (void*, int, char*, int)) fs_read,
+						(int (*) (void*, int, int)) fs_watch_read,
+						(int (*) (void*, int, char*, int)) fs_write,
+						(int (*) (void*, char*)) fs_delete,
+						(int (*) (void*)) fs_opendir,
+						(int (*) (void*, char**, int*)) fs_walkdir,
+						(int (*) (void*)) fs_closedir);
 
   fs_broker_register_fs(fs,
                         devfs,
