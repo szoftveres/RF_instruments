@@ -17,55 +17,43 @@ This software provides a platform-independent, high-level functionality layer, c
 
 * [Command-line interpreter](#command-line-interpreter)
 * [Programming](#programming)
-* [File system](#file-system)
 * [Program examples](#program-examples)
-* [Integration into an embedded system](#integration-into-an-embedded-system)
+* [Abstract file system](#abstract-file-system)
+* [Building a complete system](#building-a-complete-system)
 
 ## Command-line interpreter
-The command-line interpreter is the main interactive interface of the system. The list of available commands can be printed using the `help` command.
+The command-line interpreter is the main interactive interface of the system. The list of available commands can be printed using the `help` CLI command. The recursive descent parser is implemented in [parser.c](parser.c).
 
 ### Syntax
 
-Commands follow the `keyword <arg1> <arg2> ...` format.
-A command can have a return value and be used as a function; in this case the syntax is `retval = keyword(<arg1>, <arg2>, ...)`. Note that the same keyword may be used either as a command, or a function. The use determines the actual syntax to be used.
-
-Example: the first `rnd <int>` *command* initializes the random-number generator seed, while the `rnd()` *function* returns a random number (print *command* then prints it).
+A *keyword* may refer to a command, or a function. Commands follow the `keyword <arg1> <arg2> ...` format, function syntax is `retval = keyword(<arg1>, <arg2>, ...)`. Note that the same *keyword* may implement both a command and a function, the use determines the actual syntax to be used. Example: the `rnd <int>` *command* initializes the random-number generator seed, while the `rnd()` *function* returns a random number:
 ```
 > rnd 1234 
-> print rnd()
+> print rnd() % 100
+23
 ```
-The actual implementation behind the keyword is the same, however the command-line parser expects parentheses in case a keyword is being used as a function.
-```
-> print sqrt(256)
-16
-> sqrt 256
-unused retval
-```
-
 ### Data types
 
-The parser currently supports two data object types:
- * **Integers** (e.g.: `123, -123, 0` , etc..)
- * **Character strings** (e.g.: `"string", "special chars\n", " \"nested\" ", ""` , etc..).
+ * **Integer** (e.g.: `123, -123, 0` , etc..)
+ * **Character string** (e.g.: `"string", "special chars\n", " \"nested\" ", ""` , etc..).
 
 ###  Operations
 
-The parser has a full-blown expression evaluator, with built-in operator precedence and parentheses. Currently supported operations:
-* `int + int` addition
-* `int - int` subtraction
-* `int * int` multiplication
-* `int / int` division
-* `int % int` modulo division
-* `int > int`, `int < int`, `int == int`, `int != int`, `int >= int`, `int <= int` arithmetic comparison
-* `int << int`, `int >> int` bitwise shift
-* `int & int`, `int | int`, `int ^ int` bitwise or, and, xor
+The parser has a built-in expression evaluator, with operation precedence rules and parentheses.
 
-* `str * int(>=0)` String multiplication (negative right value gives an error)
-* `str << int(>=0)` Insert `int` sapce characters after the string (negative right value gives an error)
-* `str >> int(>=0)` Insert `int` sapce characters before the string (negative right value gives an error)
-
-* `str + str` String concatenation
-* `str == str`, `str != str` String comparison
+* Integer operations:
+  * `int + int`, `int - int`, `int * int`, `int / int` basic math operations
+  * `int % int` modulo division
+  * `int > int`, `int < int`, `int == int`, `int != int`, `int >= int`, `int <= int` arithmetic comparison
+  * `int << int`, `int >> int` bitwise shift
+  * `int & int`, `int | int`, `int ^ int` bitwise or, and, xor
+* String & Integer operations:
+  * `str * int(>=0)` Repeat `str` `rval` times (negative right value gives an error)
+  * `str << int(>=0)` Insert `rval` sapce characters after the string (negative right value gives an error)
+  * `str >> int(>=0)` Insert `rval` sapce characters before the string (negative right value gives an error)
+* String & String operations:
+  * `str + str` String concatenation
+  * `str == str`, `str != str` String comparison
 
 Examples:
 ```
@@ -82,37 +70,37 @@ str : "string1  string1  string1  string1  "
 
 ###  Variables
 
-New variables can be declared using the `varname = expression` command-line statement; the same syntax can be reused for overwriting the value stored in an existing variable. The type of the variable is the type of the last expression assigned to it ([Duck typing](https://en.wikipedia.org/wiki/Duck_typing)).
+New variables can be declared (or existing variables overwritten) using the `varname = expression` command-line statement. The type of the variable is the type of the result of the last expression assigned to it ([duck typing](https://en.wikipedia.org/wiki/Duck_typing)).
 
-Variables declared at any time exist in the global context of the system, and can be identified and referred to by their unique variable name. Existing variables can be listed using the `vars` command, and the entire global variable space can be cleared by the `clr` command.
+All variables are global, and exist until the global variable space is cleared by the `clr` command. Existing variables can be listed using the `vars` command.
 
 ## Programming
 
-A program comprises of lines of character strings, containing commands and expressions. The syntax is described in the [command-line interpreter](#command-line-interpreter) section. The overall program structure strongly resembles to **BASIC**.
+A program comprises of numbered character strings, each containing a program line. Program line syntax is identical to the CLI syntax, as described in the [command-line interpreter](#command-line-interpreter) section. The overall program structure strongly resembles to **BASIC**.
 
 Programs can be saved to- and loaded from the file system, using the `loadprg "filename"` and `saveprg "filename"` commands.
 
-Program lines can be entered (or overwritten) by typing the program line number, followed by the program line in a **string** format:
+Program lines can be entered (or modified) by typing the line number, followed by the program line in a **string** format:
 ```
 > new
 > 0 "a = 3"
-> 1 "print \"Hello world\""
+> 1 "print fmt(\"Hello %i world\", a)"
 > 2 "a -= 1"
 > 3 "if a \"goto 1\""
 > list
  0 "a = 3"
- 1 "print \"Hello world\""
+ 1 "print fmt(\"Hello %i world\", a)"
  2 "a -= 1"
  3 "if a \"goto 1\""
 > run
-Hello world
-Hello world
-Hello world
+Hello 3 world
+Hello 2 world
+Hello 1 world
 Done
 ```
 A program line may contain consecutive commands, separated by `;`. Example:
 ```
-print "hang on"; sleep 2000; print "ok, continue"
+print "going asleep"; sleep 2000; print "awake"
 ```
 
 ### Program control related commands
@@ -123,50 +111,8 @@ print "hang on"; sleep 2000; print "ok, continue"
 * `goto <n>` jump to line number `n` and continue from there
 * `gosub <n>` save the next line number, then jump to line number `n` and continue from there
 * `return` continue from line number saved by the previous `gosub` command. Any consecutive command following the previous `gosub` command in the same line (e.g. `"gosub 12; print \"will not be printed\""`) will not be executed.
-* `end` end program, and give the control back to the interactive command-line interpreter
-* `if expr "command"` if *expr* is true (non-zero), execute *"command"* ("command" may be a command line containing multiple consecutive commands, separated by `;`)
-
-## File system
-
-The system provides file access functions `open_f`, `close_f`, `read_f` and `write_f`, irrespective file type-, location-, or underlying file physical system type and device layout. This level of abstraction is achieved using an architecture comprised of hierarchical layers abstraction classes, which helps integrate different devices and file-systems.
-
-Files are referred to by using their name, in a `"filename"` format if the file is on the *actual drive*, or by `"D:filename"` if the file is on another *drive*. 
-
-### Design
-
-By layer:
-
-* fs_broker
-  * Singleton object, its main function is to aggregate multiple file systems. File systems appear as *DOS-style drives*, and can be referred to by their *drive letter* in the file name ("E:file1"). 
-* individual file system wrappers, or generic_fs
-  * A wrapper is an interface that aggregates *functions* of a specific file system (UNIX, FAT, SDCARD, etc..)
-  * generic_fs is an abstract file system class that can be used to implement a custom file system (e.g. for character devices)
-* generic_file
-  * Underlying abstraction layer, for implementing *generic* files under a *generic_fs* (e.g. a character file, under "D" generic file system, which is similar to "/dev" in UNIX systems)
-
-The system includes a [configurable, small and efficient, bare minimal FAT filesystem](fatsmall_fs.c) (class implements layer 2 in the above hierarchy), for storing and managing files on devices on extremely small volumes (I2C EEPROM, several kbyte RAM drive, etc...).
-
-### File system related commands
-* `cd "D"` switch file system (note that directory hierarchy is not supported, hence reusing `cd` for this purpose)
-* `dir` list files on the *current drive*
-
-### File handling and access related commands
-Files can be referred to by `"filename"` if the file is on the *actual drive*, or by `"D:filename"` if the file is on another *drive*, where `D` is the *drive letter*. 
-* `copy "src" "new" <opt:[bytes]>` copy files
-* `del "file"` delete file from file system
-* `hexdump "file"` Hex dump content in `| xxxxxxxx xxxxxxxx | ASCII |` format
-
-### File system related system calls
-* `open_f (char* name, int flags);` Open a file, return value is a new `fd`
-* `close_f (int fd);` Close and open `fd`
-* `read_f (int fd, char* buf, int count);` Read from file
-* `read_f_all (int fd, char* buf, int count);` Wrapper to `read_f`, blocking read until `count` characters are read
-* `read_f_line (int fd, char* buf, int count);` Wrapper to `read_f`, blocking read until `\n` character is received
-* `watch_read_f (int fd, int timeout);` return `true` if there's anything to read
-* `write_f (int fd, char* buf, int count);` Write to file
-* `write_f_all (int fd, char* buf, int count);` Wrapper to `write_f`, blocking write until `count` characters are written
-* `rewind_f (int fd);` Reset the r/w position to zero
-* `delete_f (char* name);` Delete a file
+* `end` end program, and give the control back to the interactive CLI
+* `if expr "cmd"` if *expr* is true (non-zero), execute *"command"* (`"cmd"` command line may contain multiple consecutive commands, separated by `;`, or another nested `if`)
 
 ## Program examples
 
@@ -239,11 +185,54 @@ The `fmt("fmt string", ...)` function returns a formatted string (its use is sim
 9 "if n < f \"goto 1\""
 ```
 
-## Integration into an embedded system
+## Abstract file system
+
+A hierarcy of abstract classes are available to integrate all underlying data storage formats, character- and block devices under a single file system. Once everything is set up, common functions (like `open_f`, `close_f`, `read_f`, `write_f`, etc..) and CLI commands (`copy`, `del`, `hexdump`, etc..) can operate (and inter-operate) on *any* file in this file system, irrespective of file type-, location-, or underlying physical file system type and device layout.
+
+An actual [configurable, small and efficient, bare minimal FAT filesystem](fatsmall_fs.c) implementation is provided (for storing and managing files on devices of extremely small volume, like several kbyte I2C EEPROM, RAM drive, etc...), and can seamlessly integrate into the root FS of a system.
+
+### File name syntax
+
+Files are referred to by using their name, in a `"filename"` format if the file is on the *actual drive*, or by `"D:filename"` if the file is on another *drive*. 
+
+### Design
+
+By layer:
+* fs_broker
+  * Singleton object, its main function is to aggregate multiple file systems as *drives*. File systems appear as *DOS-style drives*, and can be referred to by their *drive letter* in the file name ("E:file1"). 
+* individual file system wrappers, or generic_fs
+  * A wrapper is an interface that aggregates *functions* of a specific file system (UNIX, FAT, SDCARD, etc..)
+  * generic_fs is an abstract file system class that can be used to implement a custom file system (e.g. "D" *drive* for character devices, which would be equivalent to `/dev` in a UNIX enviroonment)
+* generic_file
+  * Underlying abstraction layer, for implementing *generic* files under a *generic_fs* (e.g. a UART can be set up as a character file, with the name "con", under "D" generic file system (*drive*), which would be equivalent to "/dev/con" in UNIX-like systems)
+
+### File system related commands
+* `cd "D"` switch *drive* (note that directory hierarchy is not supported, hence reusing `cd` for this purpose)
+* `dir` list files on the *current drive*
+
+### File handling and access related commands
+Files can be referred to by `"filename"` if the file is on the *actual drive*, or by `"D:filename"` if the file is on another *drive*, where `D` is the *drive letter*. 
+* `copy "src" "new" <opt:[bytes]>` copy files
+* `del "file"` delete file from file system
+* `hexdump "file"` Hex dump content in `| xxxxxxxx xxxxxxxx | ASCII |` format
+
+### File system related system calls
+* `open_f (char* name, int flags);` Open a file, return value is a new `fd`
+* `close_f (int fd);` Close an open `fd`
+* `read_f (int fd, char* buf, int count);` Read from file
+* `read_f_all (int fd, char* buf, int count);` Wrapper to `read_f`, blocking read until `count` characters are read
+* `read_f_line (int fd, char* buf, int count);` Wrapper to `read_f`, blocking read until `\n` character is received
+* `watch_read_f (int fd, int timeout);` return `true` if there's anything to read
+* `write_f (int fd, char* buf, int count);` Write to file
+* `write_f_all (int fd, char* buf, int count);` Wrapper to `write_f`, blocking write until `count` characters are written
+* `rewind_f (int fd);` Reset the r/w position to zero
+* `delete_f (char* name);` Delete a file
+
+## Building a complete system
 
 ### Hardware abstraction layer 
 
-After integrating the source code of this software into an existing project (e.g. copying the entire os/ directory into the source tree), the necessary platform-specific functions listed in [hal_plat.h](hal_plat.h) need to be implemented. E.g. `void *t_malloc (size_t size);`, `char *t_strdup (const char *c);` and `void t_free (void *ptr);` are mandatory. These are normally just wrappers for the off-the-shelf `malloc`, `free` and `strdup`, however they also can be used for tracking memory allocations and detecting leaks.
+After integrating the source code of this software into an existing project (e.g. copying the entire os/ directory into the source tree), platform-specific functions (listed in [hal_plat.h](hal_plat.h)) need to be implemented. E.g. `void *t_malloc (size_t size);`, `char *t_strdup (const char *c);` and `void t_free (void *ptr);` are mandatory. These are normally just wrappers for the off-the-shelf `malloc`, `free` and `strdup`, however they also can be used for tracking memory allocations and detecting leaks.
 
 ### Startup and initialization
 
