@@ -2,10 +2,12 @@
 #include "strlib.h"
 #include "malloc.h"
 
-static int ticks = 0;
+
+volatile int ticks = 0;
+
 
 int ticks_getter (void) {
-	return ticks++;
+	return ticks;
 }
 
 
@@ -15,11 +17,6 @@ int rnd_setter (int rand_set) {
 
 int rnd_getter (void) {
 	return 1;
-}
-
-
-int dac_max (void) {
-	return 0;
 }
 
 
@@ -33,7 +30,16 @@ void ledoff (void) {
 
 
 void delay_ms (uint32_t delay) {
+    int ticknow;
+    int tickfuture = ticks + ((int)delay/55);
+
+    do {
+        ticknow = ticks;
+    } while (ticknow < tickfuture);
+
+    return;
 }
+
 
 void ledflash (int n) {
 }

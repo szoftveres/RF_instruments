@@ -5,6 +5,28 @@
 #include "cpuutils.h" // malloc free
 
 static const char* not_a_number = "Not a number\n";
+static const char* invalid_val = "Invalid value \'%i\'\n";
+
+
+int cmd_sleep (cmd_context_s* ctxt) {
+	int ms;
+
+	if (get_data_obj_type(ctxt->params) != OBJ_TYPE_NUM) {
+		return 0;
+	}
+	ms = ctxt->params->n;
+	obj_consume(&(ctxt->params));
+
+	if (ms < 0 || ms > 3600000) { // max 1 hour
+		printf_f(STDERR, invalid_val, ms);
+		return 0;
+	}
+
+	delay_ms(ms);
+
+	return 1;
+}
+
 
 int in_func (cmd_context_s* ctxt) {
     int addr;
@@ -47,6 +69,7 @@ int out_func (cmd_context_s* ctxt) {
 int setup_persona_commands (void) {
     keyword_add("in", "(addr) - peek", in_func);
 	keyword_add("out", "<addr> <data> - poke", out_func);
+    keyword_add("sleep", "[millisecs] - sleep", cmd_sleep);
 	return 0;
 }
 

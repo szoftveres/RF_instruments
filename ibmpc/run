@@ -3,23 +3,14 @@
 # qemu options
 # '-d int'   interrupt debug logging 
 
+cd diskimg
 
 MOUNTDIR="./mountpoint"
 
 # write the boot sector
 dd if=bootsector/bootsector.bin of=./disk144.img bs=512 conv=notrunc
 
-# mount the disk then copy the OS image
-sync
-mount -o loop disk144.img "${MOUNTDIR}/"
-sync
-rm -rf $MOUNTDIR/*
-cp ../ibmpc_os.bin "${MOUNTDIR}/PCOS.IMG"
-#cp hello.txt "${MOUNTDIR}/HELLO.TXT"
-#cp ../system/pondsk/pondsk.bin "${MOUNTDIR}/PONDSK.BIN"
-sync
-umount "${MOUNTDIR}/"
-sync
+sudo ./img
 
 # then run
 # qemu-system-i386 -drive format=raw,file=disk144.img

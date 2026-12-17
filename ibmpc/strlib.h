@@ -12,6 +12,8 @@ char* strcpy (char *d, const char* s);
 
 char* strncpy (char *d, const char* s, int n);
 
+char* strdup (const char *s);
+
 char* strcat (char *d, const char* s);
 
 int strcmp (const char *s1, const char* s2);

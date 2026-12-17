@@ -11,6 +11,7 @@
 .global far_write
 .global inb
 .global outb
+.global pic_eoi
 
 # ASM helper funcitons 
 ##################################################
@@ -137,5 +138,13 @@ outb:
     pop     %ax
     pop     %dx
     pop     %bp
+    ret
+
+pic_eoi:
+    push    %ax
+    movb    $0x20, %al
+    outb    %al, $0xA0+0
+    outb    %al, $0x20+0
+    pop     %ax
     ret
 

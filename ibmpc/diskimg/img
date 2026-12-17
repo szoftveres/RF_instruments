@@ -1,0 +1,16 @@
+#!/bin/sh
+
+MOUNTDIR="./mountpoint"
+
+# mount the disk then copy the OS image
+sync
+mount -o loop disk144.img "${MOUNTDIR}/"
+sync
+rm -rf $MOUNTDIR/*
+cp ../ibmpc_os.bin "${MOUNTDIR}/PCOS.IMG"
+#cp hello.txt "${MOUNTDIR}/HELLO.TXT"
+#cp ../system/pondsk/pondsk.bin "${MOUNTDIR}/PONDSK.BIN"
+sync
+umount "${MOUNTDIR}/"
+sync
+

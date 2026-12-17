@@ -15,6 +15,33 @@
 
 
 extern unsigned int brk__;
+extern int ticks;
+
+#define BDA_SEG (0x0040)
+#define BDA_DS  (0x00F0)
+
+/* ======================================================================== */
+// These funcitons are called by ISR, DS must be retrieved from BDA
+
+void _increment_ticks_ (void) {
+    unsigned int ds = far_read(BDA_SEG, (void*)BDA_DS); // Placing DS from BDA
+    far_write(ds, (void*)&ticks, far_read(ds, (void*)&ticks) + 1);
+}
+
+/* This is necessary because IRET would come before restoring the stack */
+void _INT1Ch_isr_ (void) {
+    _increment_ticks_();
+    asm volatile("iret");
+}
+
+
+void _INT1Bh_isr_ (void) {
+    //_bios_break_();
+    bios_putch('#');
+    asm volatile("iret");
+}
+
+/* ======================================================================== */
 
 
 char get_online_char (void) {
@@ -64,8 +91,12 @@ ramdrive_write_page (blockdevice_t* blockdevice, int pageaddress) {
 
 int main (void) {
 
-  console_printf_e("Init (brk__:0x%4x,CS:0x%4x,DS:0x%4x,SS:0x%4x) ... ",
-                  &brk__, get_cs(), get_ds(), get_ss());
+  far_write(BDA_SEG, (void*)BDA_DS, get_ds()); // Saving DS in BDA
+
+  install_int_vector(0x1B, get_cs(), (void*)_INT1Bh_isr_); // 1Bh BIOS interrupt, Ctrl+Brk
+  install_int_vector(0x1C, get_cs(), (void*)_INT1Ch_isr_); // 1Ch BIOS interrupt, 18.2 Hz timer
+
+  console_printf_e("Init ... ");
 
   scheduler = scheduler_create();
   if (!scheduler) {
@@ -189,7 +220,7 @@ int main (void) {
   }
   stdiostack_push(&iostack, fcon, fcon, fcon);
 
-  console_printf("done. %iB free", heap_free_bytes());
+  console_printf("done. Heap: %i bytes.", heap_free_bytes());
 
   command_line_loop();
   console_printf("\nDone");
