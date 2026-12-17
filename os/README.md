@@ -2,7 +2,7 @@
 
 ### What is this?
 
-Most small embedded operating systems emphasize on driving the hardware, any higher level functionality is up to the developer to implement. When e.g. a simple command line interface over UART is needed for a microcontroller project, it's usually custom and extremely basic (e.g. strcmp() command interpreter and printf() output).
+Most small embedded operating systems emphasize on driving the hardware, any higher level functionality is up to the developer to implement. Any higher-level functionality is usually custom to a specific embedded operating system, and only available on a small subset of platforms. When a command line interface is needed over UART for a microcontroller project, it's usually custom and extremely basic (e.g. strcmp() command interpreter and printf() output).
 
 This software provides a platform-independent, high-level functionality layer, common user experience and development environment, irrespective of the underlying hardware and low-level implementation. It is not a full operating system, but a collection of useful high-level functions, like an advanced, expression-evaluating, interactive command line shell, BASIC-like programming language, abstract file system and file access abstraction layers, etc.. It also includes an extremely small file system implementation that can be deployed on any small block-access device, a canonical console driver, various commands and functions for complex maths and string manipulation, etc... It emphasizes on universally usable common functions and platform-independence, while trying to maintain a small footprint. Modularity and extendability is also important: new, custom parametrizable and object-returning functions and CLI command can be easily added and used even in BASIC programs.
 
@@ -15,18 +15,22 @@ This software provides a platform-independent, high-level functionality layer, c
 
 ## Contents
 
-* [Command-line interpreter](#command-line-interpreter)
-* [Programming](#programming)
-* [Program examples](#program-examples)
-* [Abstract file system](#abstract-file-system)
-* [Building a complete system](#building-a-complete-system)
+* Use
+  * [Command-line interface](#command-line-interface)
+  * [Programming](#programming)
+  * [Program examples](#program-examples)
+* Development
+  * [Abstract file system](#abstract-file-system)
+  * [Building a complete system](#building-a-complete-system)
+  * [Adding a new CLI command](#adding-a-new-cli-command)
+* [Deployment examples](#deployment-examples)
 
-## Command-line interpreter
-The command-line interpreter is the main interactive interface of the system. The list of available commands can be printed using the `help` CLI command. The recursive descent parser is implemented in [parser.c](parser.c).
+## Command-line interface
+The CLI is the default user interface of the system. The list of available commands can be printed using the `help` command. The recursive descent parser is implemented in [parser.c](parser.c).
 
 ### Syntax
 
-A *keyword* may refer to a command, or a function. Commands follow the `keyword <arg1> <arg2> ...` format, function syntax is `retval = keyword(<arg1>, <arg2>, ...)`. Note that the same *keyword* may implement both a command and a function, the use determines the actual syntax to be used. Example: the `rnd <int>` *command* initializes the random-number generator seed, while the `rnd()` *function* returns a random number:
+A *keyword* may refer to a command, or a function. Commands follow the `keyword <arg1:expr> <arg2:expr> ...` format, function syntax is `retval = keyword(<arg1:expr>, <arg2:expr>, ...)`. Note that the same *keyword* may implement both a command and a function, the use determines the actual syntax to be used. Example: the `rnd <int>` *command* initializes the random-number generator seed, while the `rnd()` *function* returns a random number:
 ```
 > rnd 1234 
 > print rnd() % 100
@@ -112,7 +116,7 @@ print "going asleep"; sleep 2000; print "awake"
 * `gosub <n>` save the next line number, then jump to line number `n` and continue from there
 * `return` continue from line number saved by the previous `gosub` command. Any consecutive command following the previous `gosub` command in the same line (e.g. `"gosub 12; print \"will not be printed\""`) will not be executed.
 * `end` end program, and give the control back to the interactive CLI
-* `if expr "cmd"` if *expr* is true (non-zero), execute *"command"* (`"cmd"` command line may contain multiple consecutive commands, separated by `;`, or another nested `if`)
+* `if expr "cmdline"` if *expr* is true (non-zero), execute *"command"* (`"cmdline"` command line may contain multiple consecutive commands, separated by `;`, or another nested `if`)
 
 ## Program examples
 
@@ -189,7 +193,7 @@ The `fmt("fmt string", ...)` function returns a formatted string (its use is sim
 
 A hierarcy of abstract classes are available to integrate all underlying data storage formats, character- and block devices under a single file system. Once everything is set up, common functions (like `open_f`, `close_f`, `read_f`, `write_f`, etc..) and CLI commands (`copy`, `del`, `hexdump`, etc..) can operate (and inter-operate) on *any* file in this file system, irrespective of file type-, location-, or underlying physical file system type and device layout.
 
-An actual [configurable, small and efficient, bare minimal FAT filesystem](fatsmall_fs.c) implementation is provided (for storing and managing files on devices of extremely small volume, like several kbyte I2C EEPROM, RAM drive, etc...), and can seamlessly integrate into the root FS of a system.
+An actual [configurable, small and efficient, bare minimal FAT filesystem](fatsmall_fs.c) implementation also is provided (for storing and managing files on devices of extremely small volume, like several kbyte I2C EEPROM, RAM drive, etc...), and can seamlessly integrate into the root FS of a system.
 
 ### File name syntax
 
@@ -197,7 +201,7 @@ Files are referred to by using their name, in a `"filename"` format if the file 
 
 ### Design
 
-By layer:
+By layer ([implementation](fs_broker.c)):
 * fs_broker
   * Singleton object, its main function is to aggregate multiple file systems as *drives*. File systems appear as *DOS-style drives*, and can be referred to by their *drive letter* in the file name ("E:file1"). 
 * individual file system wrappers, or generic_fs
@@ -442,12 +446,56 @@ int main (void)
 }
 ```
 
+## Adding a new CLI command
 
-## Projects using this system software
- * [6 GHz RF signal generator](https://github.com/szoftveres/RF_instruments/tree/main/siggen) runs this system software as its main human access and programming interface and driver library. RF signal generator functionalities are added as application-specific commands.
- * [STM32H7 analog / DSP / controller board](https://github.com/szoftveres/RF_instruments/tree/main/dsp_stm32H7) also uses this system software as its main human interface and device driver library.
-   * [6 GHz Vector Network Analyzer](https://github.com/szoftveres/RF_instruments/tree/main/vna)
- * [Unix runtime / development environment](https://github.com/szoftveres/RF_instruments/tree/main/unix) makes an instance of this system software runnable as a Linux binary (thanks to its hardware abstraction layer), thereby enabling its development on a regular PC without any specific hardware.
- * [x86 PC standalone OS](https://github.com/szoftveres/RF_instruments/tree/main/ibmpc) bootable from a floppy disk.
+Lots of examples in [commands.c](commands.c)
+
+Example: `incr(n)` funciton, taking one `<int>` argument, incrementing it, and returning the result:
+```
+int incr_func (cmd_context_s* ctxt) {
+    int num;
+
+    // Getting the argument, expecting INT
+    // The parser evaluates any complex expression for us before providing the final value here:
+    if (get_data_obj_type(ctxt->params) != OBJ_TYPE_NUM) {
+        printf_f(STDERR, "Not a number");
+        return 0;
+    }
+    num = ctxt->params->n;
+    obj_consume(&(ctxt->params)); // Subsequent argumets could follow
+
+    // Incrementing, this is the main function
+    num += 1;
+    
+    // Pushing the return value onto the return stack.
+	  obj_add_num(&(ctxt->ret), num);
+	
+	  // rc==0 means failure, rc!=0 means success
+    return 1;
+}
+```
+Finally, we register the keyword. A small hint text is printed next to the command when typing `help`:
+```
+keyword_add("incr", "(<int>) - increment a number", incr_func);
+```
+Once registered, it's ready to be used:
+```
+> help
+  ...
+  incr (<int>) - increment a number
+  ...
+> print incr(6*8) - 10
+39
+```
+
+## Deployment examples
+* STM32
+  * [6 GHz RF signal generator](https://github.com/szoftveres/RF_instruments/tree/main/siggen) runs this system software as its main human access and programming interface and driver library. RF signal generator functionalities are added as application-specific commands.
+  * [Custom DSP/dev board](https://github.com/szoftveres/RF_instruments/tree/main/dsp_stm32H7) also uses this system software as its main human interface and device driver library.
+  * The system can be deployed on *any* STM32 Nucleo board 
+* x86 bare metal
+  * [16-bit IBM PC operating system](https://github.com/szoftveres/RF_instruments/tree/main/ibmpc), bootable from a floppy disk. 16-bit x86 and a single 64k segment serves as a good representation of a *small* system, which this software is intended to be able to be deployed to.
+* Linux executable binary
+  * [Unix executable](https://github.com/szoftveres/RF_instruments/tree/main/unix) makes an instance of this system software runnable as a Linux binary (thanks to its hardware abstraction layer). It's useful for development and testing of new features, on a regular Linux PC.
 
 
