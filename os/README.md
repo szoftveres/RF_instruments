@@ -6,6 +6,17 @@ Most small embedded operating systems emphasize on driving the hardware and on s
 
 **THIS** software provides a platform-independent, high-level functionality layer, common user experience and development environment, irrespective of the underlying hardware and low-level implementation. It is not a full operating system, but a collection of useful high-level functions, like an advanced, expression-evaluating, interactive command line shell, BASIC-like programming language, abstract file system and file access abstraction layers, etc.. It also includes an extremely small file system implementation that can be deployed on any small block-access device, a canonical console driver, various commands and functions for complex maths and string manipulation, etc... It emphasizes on universally usable common functions and platform-independence, while trying to maintain a small footprint. Modularity and extendability is also important: new, custom parametrizable and object-returning functions and CLI command can be easily added and used even in BASIC programs.
 
+
+### Deployment examples
+* STM32
+  * [6 GHz RF signal generator](../deployments/siggen) uses this system software as its main human access and programming interface, over USB UART. RF signal generator functionalities are added as CLI commands, programs (frequency sweep, power sweep, beacon, etc..) can be stored as files on an on-board 32 kB EEPROM.
+  * [Custom DSP/dev board](../deployments/dsp_stm32H7) uses this system. Besides an on-board EEPROM, this board features an SD-card slot, the FATFS-SD file system is accessible via a wrapper layer.
+* x86 bare metal
+  * [16-bit IBM PC operating system](../deployments/ibmpc), bootable from a floppy disk. 16-bit x86 and a single 64k segment serves as a good representation of a *small* system, which this software is intended to be able to be deployed to.
+* Linux executable binary
+  * [Unix executable](../deployments/unix) makes an instance of this system software runnable as a Linux binary (thanks to its hardware abstraction layer). It's useful for development and testing of new features, on a regular Linux PC.
+
+
 ## Development goals and priorities
 1) Platform independent, ANSI-C
    * Anything platform-specific should be external, HAL is essential.
@@ -23,7 +34,6 @@ Most small embedded operating systems emphasize on driving the hardware and on s
   * [Abstract file system](#abstract-file-system)
   * [Building a complete system](#building-a-complete-system)
   * [Adding a new CLI command](#adding-a-new-cli-command)
-* [Deployment examples](#deployment-examples)
 
 ## Command-line interface
 The CLI is the default user interface of the system. The list of available commands can be printed using the `help` command. The recursive descent parser is implemented in [parser.c](parser.c).
@@ -487,15 +497,4 @@ Once registered, it's ready to be used:
 > print incr(6*8) - 10
 39
 ```
-
-## Deployment examples
-* STM32
-  * [6 GHz RF signal generator](../deployments/siggen) runs this system software as its main human access and programming interface and driver library. RF signal generator functionalities are added as application-specific commands.
-  * [Custom DSP/dev board](../deployments/dsp_stm32H7) also uses this system software as its main human interface and device driver library.
-  * The system can be deployed on *any* STM32 Nucleo board 
-* x86 bare metal
-  * [16-bit IBM PC operating system](../deployments/ibmpc), bootable from a floppy disk. 16-bit x86 and a single 64k segment serves as a good representation of a *small* system, which this software is intended to be able to be deployed to.
-* Linux executable binary
-  * [Unix executable](../deployments/unix) makes an instance of this system software runnable as a Linux binary (thanks to its hardware abstraction layer). It's useful for development and testing of new features, on a regular Linux PC.
-
 
