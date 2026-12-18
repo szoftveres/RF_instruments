@@ -1,8 +1,8 @@
 ## x86 standalone operating system
 
-Implements [this System Software](https://github.com/szoftveres/RF_instruments/tree/main/os).
+Implements [this System Software](../../os).
 
-The build results in a position-independent binary, packaged into a 64kByte file, which the boot sector loader finds on the boot disk, loads into memory and runs. The boot sector loader source code is under [diskimg/bootsector](https://github.com/szoftveres/RF_instruments/tree/main/ibmpc/diskimg/bootsector).
+The build results in a position-independent binary, packaged into a 64kByte file, which the boot sector loader finds on the boot disk, loads into memory and runs. The boot sector loader source code is under [diskimg/bootsector](./diskimg/bootsector).
 
 ![photo12](photo12.jpg)
 
@@ -29,7 +29,7 @@ A 16kB RAM drive with a minimalist file system is occupying the adjacent memory 
 
 ### Toolchian and build
 
-The build doesn't use standard libraries, and is entirely freestanding/standalone; consequently, everything has to be written from scratch ([`malloc`/`free`](https://github.com/szoftveres/RF_instruments/tree/main/ibmpc/malloc.c), [`vsprintf`/`memcpy`](https://github.com/szoftveres/RF_instruments/tree/main/ibmpc/strlib.c), [assembly startup code](https://github.com/szoftveres/RF_instruments/tree/main/ibmpc/asmstart.S), [linker script](https://github.com/szoftveres/RF_instruments/tree/main/ibmpc/ls.ld), etc..).
+The build doesn't use standard libraries, and is entirely freestanding/standalone; consequently, everything has to be written from scratch ([`malloc`/`free`](malloc.c), [`vsprintf`/`memcpy`](strlib.c), [assembly startup code](asmstart.S), [linker script](ls.ld), etc..).
 
 Because of this (the build is fully self-contained), the project can be built using any available gcc-ia16 toolchain that is able to compile and link source code into 8086 machine code binary (e.g. [tkchia/gcc-ia16](https://github.com/tkchia/gcc-ia16)).
 

@@ -490,12 +490,12 @@ Once registered, it's ready to be used:
 
 ## Deployment examples
 * STM32
-  * [6 GHz RF signal generator](https://github.com/szoftveres/RF_instruments/tree/main/siggen) runs this system software as its main human access and programming interface and driver library. RF signal generator functionalities are added as application-specific commands.
-  * [Custom DSP/dev board](https://github.com/szoftveres/RF_instruments/tree/main/dsp_stm32H7) also uses this system software as its main human interface and device driver library.
+  * [6 GHz RF signal generator](../deployments/siggen) runs this system software as its main human access and programming interface and driver library. RF signal generator functionalities are added as application-specific commands.
+  * [Custom DSP/dev board](../deployments/dsp_stm32H7) also uses this system software as its main human interface and device driver library.
   * The system can be deployed on *any* STM32 Nucleo board 
 * x86 bare metal
-  * [16-bit IBM PC operating system](https://github.com/szoftveres/RF_instruments/tree/main/ibmpc), bootable from a floppy disk. 16-bit x86 and a single 64k segment serves as a good representation of a *small* system, which this software is intended to be able to be deployed to.
+  * [16-bit IBM PC operating system](../deployments/ibmpc), bootable from a floppy disk. 16-bit x86 and a single 64k segment serves as a good representation of a *small* system, which this software is intended to be able to be deployed to.
 * Linux executable binary
-  * [Unix executable](https://github.com/szoftveres/RF_instruments/tree/main/unix) makes an instance of this system software runnable as a Linux binary (thanks to its hardware abstraction layer). It's useful for development and testing of new features, on a regular Linux PC.
+  * [Unix executable](../deployments/unix) makes an instance of this system software runnable as a Linux binary (thanks to its hardware abstraction layer). It's useful for development and testing of new features, on a regular Linux PC.
 
 

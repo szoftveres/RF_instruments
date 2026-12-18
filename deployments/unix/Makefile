@@ -35,7 +35,7 @@ OBJECTS =                                               \
 all: $(PROGRAM).bin
 
 $(SUBDIRS):
-	if test ! -f $@/Makefile; then rm -rf $@ ; ln -s ../$@ $@ ; fi
+	if test ! -f $@/Makefile; then rm -rf $@ ; ln -s ../../$@ $@ ; fi
 	$(MAKE) -C $@
 
 $(PROGRAM).bin: $(SUBDIRS) $(OBJECTS)

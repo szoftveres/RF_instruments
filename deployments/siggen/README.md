@@ -8,9 +8,9 @@ Basic specs:
  * Communication interface: USB UART (FT230)
  * Power: +5V, 110mA (via USB)
 
-Runs [this System Software](https://github.com/szoftveres/RF_instruments/tree/main/os), with added functions to support signal generator functionality.
+Runs [this System Software](../../os), with added functions to support signal generator functionality.
 
--->> [Schematics](https://github.com/szoftveres/RF_instruments/tree/main/siggen/schematics.pdf) <<--
+-->> [Schematics](schematics.pdf) <<--
 
 ![photo2](photo2.jpg)
 

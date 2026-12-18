@@ -1,5 +1,5 @@
 #include "unixfs_wrapper.h"
-#include "../os/hal_plat.h" // malloc
+#include "../../os/hal_plat.h" // malloc
 #include <string.h> //memcpy
 
 #include <fcntl.h>

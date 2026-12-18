@@ -41,7 +41,7 @@ Type: source
 
 Description: Starts ADC1 at the given sample rate (max: 65535) and streams its samples out.
 
-Note: platform-dependent (e.g. [STM32H7 analog / DSP / controller board](https://github.com/szoftveres/RF_instruments/tree/main/dsp_stm32H7) implements it).
+Note: platform-dependent (e.g. [STM32H7 analog / DSP / controller board](../deployments/dsp_stm32H7) implements it).
 
 #### wavfilesnk "file"
 Type: sink
@@ -53,7 +53,7 @@ Type: sink
 
 Description: Starts the DAC at the received sample rate and plays the samples on the analog output.
 
-Note: platform-dependent (e.g. [STM32H7 analog / DSP / controller board](https://github.com/szoftveres/RF_instruments/tree/main/dsp_stm32H7) implements it).
+Note: platform-dependent (e.g. [STM32H7 analog / DSP / controller board](../deployments/dsp_stm32H7) implements it).
 
 #### nullsnk
 Type: sink
@@ -108,7 +108,7 @@ Description: Audio OFDM modem; 4 QPSK carriers + 1 center pilot, 8 bits (1 byte)
 The packet starts with 4 identical preamble symbols, the receiver autocorrelates them and detects the trailing edge of the preamble pulse train and thereby the symbol boundary. This is done by comparing the result of the (power-compensated) autocorrelation and a delayed copy of it; when the first training symbol (which is different from the preambles) arrives, the autocorrelation drops off while its delayed copy still maintains unity.
 After the training symbol (which is used for per-carrier equalization and phase compensation) the rest of the packet follows a conventional packet structure (length, CRC and data, all encoded into OFDM symbols), except that more training symbols are periodically inserted within the packet payload after a certain number of payload symbols. This is to give the receiver an opportunity to track and compensate for any phase shift during (a potentially long) packet transmission, due to frequency mismatch or phase variation.
 
-Implementation [here](https://github.com/szoftveres/RF_instruments/blob/main/os/modem.c).
+Implementation [here](../os/modem.c).
 
 ![ofdmmodem_rx](doc/ofdmmodem_rx.png)
 

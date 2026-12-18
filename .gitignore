@@ -1,3 +1,4 @@
 ./lex
 os/lex/
-unix/os/
+deployments/unix/os/
+deployments/ibmpc/os/

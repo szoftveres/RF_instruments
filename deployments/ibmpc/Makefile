@@ -43,7 +43,7 @@ all: elf
 elf: $(PROGRAM).elf
 
 $(SUBDIRS):
-	if test ! -f $@/Makefile; then rm -rf $@ ; ln -s ../$@ $@ ; fi
+	if test ! -f $@/Makefile; then rm -rf $@ ; ln -s ../../$@ $@ ; fi
 	$(MAKE) -C $@
 
 $(PROGRAM).elf: $(SUBDIRS) $(OBJECTS)
